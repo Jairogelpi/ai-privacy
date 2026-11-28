@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="ai_privacy_audit_view_list" model="ir.ui.view">
+        <field name="name">ai.privacy.audit.list</field>
+        <field name="model">ai.privacy.audit</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="create_date"/>
+                <field name="user_id"/>
+                <field name="operation"/>
+                <field name="model_name"/>
+                <field name="res_count"/>
+                <field name="action_count"/>
+                <field name="context_source"/>
+                <field name="session_ref"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="ai_privacy_audit_view_form" model="ir.ui.view">
+        <field name="name">ai.privacy.audit.form</field>
+        <field name="model">ai.privacy.audit</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="create_date"/>
+                            <field name="user_id"/>
+                            <field name="operation"/>
+                            <field name="context_source"/>
+                        </group>
+                        <group>
+                            <field name="model_name"/>
+                            <field name="res_count"/>
+                            <field name="action_count"/>
+                            <field name="session_ref"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <group string="Masked Fields">
+                        <field name="fields_masked" nolabel="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="ai_privacy_audit_view_search" model="ir.ui.view">
+        <field name="name">ai.privacy.audit.search</field>
+        <field name="model">ai.privacy.audit</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="model_name"/>
+                <field name="user_id"/>
+                <field name="session_ref"/>
+                <filter
+                    string="Sanitize"
+                    name="sanitize"
+                    domain="[('operation', '=', 'sanitize')]"
+                />
+                <filter
+                    string="Restore"
+                    name="restore"
+                    domain="[('operation', '=', 'restore')]"
+                />
+                <group>
+                    <filter
+                        string="User"
+                        name="group_by_user"
+                        context="{'group_by': 'user_id'}"
+                    />
+                    <filter
+                        string="Model"
+                        name="group_by_model"
+                        context="{'group_by': 'model_name'}"
+                    />
+                    <filter
+                        string="Operation"
+                        name="group_by_operation"
+                        context="{'group_by': 'operation'}"
+                    />
+                    <filter
+                        string="Source"
+                        name="group_by_source"
+                        context="{'group_by': 'context_source'}"
+                    />
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_ai_privacy_audit" model="ir.actions.act_window">
+        <field name="name">Privacy Audit Log</field>
+        <field name="res_model">ai.privacy.audit</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

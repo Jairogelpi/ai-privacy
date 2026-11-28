@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_ai_privacy_policy_manager,ai.privacy.policy.manager,model_ai_privacy_policy,group_ai_privacy_manager,1,1,1,1
+access_ai_privacy_rule_manager,ai.privacy.rule.manager,model_ai_privacy_rule,group_ai_privacy_manager,1,1,1,1
+access_ai_privacy_audit_manager,ai.privacy.audit.manager,model_ai_privacy_audit,group_ai_privacy_manager,1,0,0,0
+access_ai_privacy_session_system,ai.privacy.session.system,model_ai_privacy_session,base.group_system,0,0,0,0

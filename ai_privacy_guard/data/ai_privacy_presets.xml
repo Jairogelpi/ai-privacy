@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="preset_policy_res_partner" model="ai.privacy.policy">
+        <field name="name">GDPR - Contacts (res.partner)</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="mode">denylist</field>
+        <field name="apply_on_free_text" eval="True"/>
+        <field name="active" eval="True"/>
+    </record>
+
+    <record id="preset_rule_partner_name" model="ai.privacy.rule">
+        <field name="policy_id" ref="preset_policy_res_partner"/>
+        <field name="field_id" ref="base.field_res_partner__name"/>
+        <field name="action">pseudonymize</field>
+        <field name="token_prefix">PARTNER</field>
+    </record>
+
+    <record id="preset_rule_partner_vat" model="ai.privacy.rule">
+        <field name="policy_id" ref="preset_policy_res_partner"/>
+        <field name="field_id" ref="base.field_res_partner__vat"/>
+        <field name="action">redact</field>
+    </record>
+
+    <record id="preset_rule_partner_email" model="ai.privacy.rule">
+        <field name="policy_id" ref="preset_policy_res_partner"/>
+        <field name="field_id" ref="base.field_res_partner__email"/>
+        <field name="action">redact</field>
+    </record>
+
+    <record id="preset_rule_partner_phone" model="ai.privacy.rule">
+        <field name="policy_id" ref="preset_policy_res_partner"/>
+        <field name="field_id" ref="base.field_res_partner__phone"/>
+        <field name="action">redact</field>
+    </record>
+
+    <record id="preset_rule_partner_street" model="ai.privacy.rule">
+        <field name="policy_id" ref="preset_policy_res_partner"/>
+        <field name="field_id" ref="base.field_res_partner__street"/>
+        <field name="action">block</field>
+    </record>
+
+    <record id="preset_rule_partner_street2" model="ai.privacy.rule">
+        <field name="policy_id" ref="preset_policy_res_partner"/>
+        <field name="field_id" ref="base.field_res_partner__street2"/>
+        <field name="action">block</field>
+    </record>
+
+    <record id="preset_rule_partner_zip" model="ai.privacy.rule">
+        <field name="policy_id" ref="preset_policy_res_partner"/>
+        <field name="field_id" ref="base.field_res_partner__zip"/>
+        <field name="action">block</field>
+    </record>
+
+    <record id="preset_rule_partner_bank_ids" model="ai.privacy.rule">
+        <field name="policy_id" ref="preset_policy_res_partner"/>
+        <field name="field_id" ref="base.field_res_partner__bank_ids"/>
+        <field name="action">block</field>
+    </record>
+
+    <record id="preset_policy_res_partner_bank" model="ai.privacy.policy">
+        <field name="name">GDPR - Bank Accounts (res.partner.bank)</field>
+        <field name="model_id" ref="base.model_res_partner_bank"/>
+        <field name="mode">denylist</field>
+        <field name="apply_on_free_text" eval="True"/>
+        <field name="active" eval="True"/>
+    </record>
+
+    <record id="preset_rule_bank_acc_number" model="ai.privacy.rule">
+        <field name="policy_id" ref="preset_policy_res_partner_bank"/>
+        <field name="field_id" ref="base.field_res_partner_bank__acc_number"/>
+        <field name="action">redact</field>
+    </record>
+</odoo>

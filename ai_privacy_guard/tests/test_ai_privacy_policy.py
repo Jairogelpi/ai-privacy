@@ -1,0 +1,120 @@
+# Copyright 2026 jairogelpi
+# License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl-3.0).
+
+from odoo.exceptions import ValidationError
+from odoo.tests import TransactionCase, tagged
+from odoo.tools import mute_logger
+
+
+@tagged("post_install", "-at_install")
+class TestAiPrivacyPolicy(TransactionCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.Policy = cls.env["ai.privacy.policy"]
+        cls.Rule = cls.env["ai.privacy.rule"]
+        cls.partner_model = cls.env["ir.model"]._get("res.partner")
+        cls.field_name = cls.env["ir.model.fields"]._get("res.partner", "name")
+        cls.field_vat = cls.env["ir.model.fields"]._get("res.partner", "vat")
+        cls.field_lat = cls.env["ir.model.fields"]._get(
+            "res.partner", "partner_latitude"
+        )
+        # Archive shipped preset policies so test policies have a clean slate.
+        cls.Policy.search([]).write({"active": False})
+
+    def test_token_prefix_default_computed(self):
+        policy = self.Policy.create(
+            {"name": "Test Prefix", "model_id": self.partner_model.id}
+        )
+        rule = self.Rule.create(
+            {
+                "policy_id": policy.id,
+                "field_id": self.field_lat.id,
+                "action": "pseudonymize",
+            }
+        )
+        self.assertEqual(rule.token_prefix, "PARTNER_LATITUDE")
+
+    def test_scale_rejected_on_char_field(self):
+        policy = self.Policy.create(
+            {"name": "Test Scale", "model_id": self.partner_model.id}
+        )
+        with self.assertRaises(ValidationError):
+            self.Rule.create(
+                {
+                    "policy_id": policy.id,
+                    "field_id": self.field_vat.id,
+                    "action": "scale",
+                }
+            )
+
+    def test_generalize_rejected_on_char_and_bad_bucket(self):
+        policy = self.Policy.create(
+            {"name": "Test Generalize", "model_id": self.partner_model.id}
+        )
+        with self.assertRaises(ValidationError):
+            self.Rule.create(
+                {
+                    "policy_id": policy.id,
+                    "field_id": self.field_vat.id,
+                    "action": "generalize",
+                }
+            )
+        with self.assertRaises(ValidationError):
+            self.Rule.create(
+                {
+                    "policy_id": policy.id,
+                    "field_id": self.field_lat.id,
+                    "action": "generalize",
+                    "bucket_size": 0.0,
+                }
+            )
+
+    def test_duplicate_active_policy_rejected(self):
+        first = self.Policy.create(
+            {"name": "First Global", "model_id": self.partner_model.id}
+        )
+        with self.assertRaises(ValidationError):
+            self.Policy.create(
+                {"name": "Second Global", "model_id": self.partner_model.id}
+            )
+        first.active = False
+        second = self.Policy.create(
+            {"name": "Replacement Global", "model_id": self.partner_model.id}
+        )
+        self.assertTrue(second.active)
+
+    def test_invalid_token_prefix_rejected(self):
+        policy = self.Policy.create(
+            {"name": "Test Token Prefix", "model_id": self.partner_model.id}
+        )
+        with self.assertRaises(ValidationError):
+            self.Rule.create(
+                {
+                    "policy_id": policy.id,
+                    "field_id": self.field_name.id,
+                    "action": "pseudonymize",
+                    "token_prefix": "123_INVALID",
+                }
+            )
+
+    def test_duplicate_rule_same_field_db_constraint(self):
+        policy = self.Policy.create(
+            {"name": "Test Unique Field", "model_id": self.partner_model.id}
+        )
+        self.Rule.create(
+            {
+                "policy_id": policy.id,
+                "field_id": self.field_vat.id,
+                "action": "redact",
+            }
+        )
+        with mute_logger("odoo.sql_db"), self.assertRaises(Exception):
+            with self.cr.savepoint():
+                self.Rule.create(
+                    {
+                        "policy_id": policy.id,
+                        "field_id": self.field_vat.id,
+                        "action": "block",
+                    }
+                )

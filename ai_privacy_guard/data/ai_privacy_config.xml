@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="ir_config_param_session_ttl_minutes" model="ir.config_parameter">
+        <field name="key">ai_privacy_guard.session_ttl_minutes</field>
+        <field name="value">60</field>
+    </record>
+
+    <record id="ir_config_param_audit_retention_days" model="ir.config_parameter">
+        <field name="key">ai_privacy_guard.audit_retention_days</field>
+        <field name="value">180</field>
+    </record>
+</odoo>
