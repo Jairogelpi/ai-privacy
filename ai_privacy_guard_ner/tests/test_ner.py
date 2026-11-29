@@ -10,6 +10,8 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.tests import TransactionCase, tagged
 from odoo.tools import mute_logger
 
+from ..tools.generic_people import is_generic
+
 POST = "requests.Session.post"
 LOGGER = "odoo.addons.ai_privacy_guard_ner.models.ai_privacy_engine"
 NAMES = {"aitziber": "PERSON", "migraine": "health condition"}
@@ -104,6 +106,35 @@ class TestNer(TransactionCase):
         with patch(POST, side_effect=_post):
             row = self._sanitize()["records"][0]
         self.assertEqual(row["comment"], "has a [ENTITY_01]")
+
+    def test_generic_people(self):
+        for text, expected in (
+            ("el cliente", True),
+            ("Who is the director", True),
+            ("La Señora", True),
+            ("el cliente rosa", False),
+            ("Rosa", False),
+            ("director Sun", False),
+            ("...", False),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(is_generic(text), expected)
+
+    def test_generic_people_are_kept(self):
+        self.partner.comment = "ask the customer, aitziber"
+        names = {"the customer": "PERSON", "aitziber": "PERSON"}
+        with patch.dict(NAMES, names), patch(POST, side_effect=_post):
+            row = self._sanitize()["records"][0]
+        self.assertEqual(row["comment"], "ask the customer, [PERSON_01]")
+
+    def test_only_people_can_be_generic(self):
+        self.partner.comment = "the password is customer"
+        with (
+            patch.dict(NAMES, {"customer": "PASSWORD"}),
+            patch(POST, side_effect=_post),
+        ):
+            row = self._sanitize()["records"][0]
+        self.assertEqual(row["comment"], "the password is [PASSWORD_01]")
 
     def test_known_values_win(self):
         other = self.env["res.partner"].create({"name": "aitziber"})

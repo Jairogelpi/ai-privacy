@@ -8,6 +8,7 @@ from odoo.exceptions import UserError
 
 from odoo.addons.ai_privacy_guard.tools.params import get_positive_int
 
+from ..tools.generic_people import is_generic
 from ..tools.ner_client import NerError, analyze
 from .res_config_settings import (
     DEFAULT_LANGUAGE,
@@ -56,5 +57,10 @@ class AiPrivacyEngine(models.AbstractModel):
             return result
         for position, entities in zip(positions, found, strict=True):
             # First the rules, whose matches are exact.
-            result[position] += entities
+            text = texts[position]
+            result[position] += [
+                (start, end, kind)
+                for start, end, kind in entities
+                if kind != "PERSON" or not is_generic(text[start:end])
+            ]
         return result
