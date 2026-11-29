@@ -4,7 +4,7 @@
 import time
 
 from odoo import Command
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import TransactionCase, new_test_user, tagged
 
 from ..tools.entities import detect_identifiers, detect_names
@@ -176,6 +176,45 @@ class TestAiPrivacyDetection(TransactionCase):
             "[NAME_02] [REDACTED]",
         )
 
+    def test_mentioned_contact_as_written(self):
+        self.Partner.create({"name": "Zoltán Kowalczyk"})
+        partner = self.Partner.create({"name": "Acme"})
+        for comment in (
+            "ZOLTAN KOWALCZYK llama",
+            "zoltán kowalczyk llama",
+            "Zoltan\N{NO-BREAK SPACE}Kowalczyk llama",
+            "Kowalczyk, Zoltan llama",
+            "Nota De Ayer Con El Gran Cliente Zoltan Kowalczyk",
+        ):
+            with self.subTest(comment=comment):
+                outbound = self._comment_outbound(partner, comment)
+                self.assertIn("[NAME_02", outbound)
+                self.assertNotIn("kowalczyk", outbound.lower())
+                self.assertNotIn("zolt", outbound.lower())
+
+    def test_names_in_titles(self):
+        partner = self.Partner.create({"name": "Acme"})
+        for comment, names in (
+            ("Nota De Ayer Con Juan Perez Wakabayashi", ("Juan", "Waka")),
+            ("Juan Perez Llama A Marta Quintanilla Hoy", ("Marta", "Quint")),
+            (
+                "Juan Uno Dos Tres Marta Quintanilla Wakabayashi",
+                ("Juan", "Marta", "Quint", "Waka"),
+            ),
+            ("Juan\N{NO-BREAK SPACE}Quintanilla", ("Juan", "Quint")),
+        ):
+            with self.subTest(comment=comment):
+                outbound = self._comment_outbound(partner, comment)
+                for name in names:
+                    self.assertNotIn(name, outbound)
+
+    def test_name_in_title_is_limited(self):
+        outbound = self._comment_outbound(
+            self.Partner.create({"name": "Acme"}),
+            "Juan Uno Dos Tres Cuatro Cinco Seis Siete",
+        )
+        self.assertEqual(outbound, "[PERSON_01] Seis Siete")
+
     def test_unregistered_people(self):
         partner = self.Partner.create({"name": "Acme"})
         cases = {
@@ -267,6 +306,18 @@ class TestAiPrivacyDetection(TransactionCase):
         self.assertEqual(
             self._comment_outbound(partner, "El proyecto fénix"), "El [REDACTED]"
         )
+
+    def test_term_and_contact_of_different_companies(self):
+        other = self.env["res.company"].create({"name": "Other"})
+        partner = self.Partner.create({"name": "Acme", "company_id": other.id})
+        with self.assertRaises(UserError):
+            self.env["ai.privacy.term"].create(
+                {
+                    "name": "El Jefazo",
+                    "partner_id": partner.id,
+                    "company_id": self.env.company.id,
+                }
+            )
 
     def test_short_term_rejected(self):
         with self.assertRaises(ValidationError):

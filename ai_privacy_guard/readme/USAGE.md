@@ -49,3 +49,5 @@ Users in the **AI Privacy / Manager** group can open **AI Privacy → Live Previ
 * Text typed by users must go through `sanitize_text(text, session_key)` before it is sent.
 * `restore_response` returns plain text: escape it before rendering it as HTML.
 * Sending a model without policy raises an `AccessError` by default.
+* Unknown fields and malformed arguments raise a `UserError`, rather than sending less than expected.
+* `sanitize_records` can only be called from Python; use `sanitize` over RPC.

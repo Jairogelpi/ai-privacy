@@ -119,5 +119,13 @@
         <field name="name">Privacy Policies</field>
         <field name="res_model">ai.privacy.policy</field>
         <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Create a policy for each model to be sent to AI providers
+            </p>
+            <p>
+                Models without policy are refused unless the settings say otherwise.
+            </p>
+        </field>
     </record>
 </odoo>

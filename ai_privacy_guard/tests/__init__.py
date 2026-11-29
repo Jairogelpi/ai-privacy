@@ -7,3 +7,4 @@ from . import test_ai_privacy_preview
 from . import test_ai_privacy_leaks
 from . import test_ai_privacy_detection
 from . import test_ai_privacy_js
+from . import test_ai_privacy_fuzz

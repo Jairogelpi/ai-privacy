@@ -52,8 +52,17 @@ class AiPrivacyPolicy(models.Model):
     rule_ids = fields.One2many(
         "ai.privacy.rule",
         "policy_id",
+        copy=True,
     )
     rule_count = fields.Integer(compute="_compute_rule_count")
+
+    # The Python constraint fails earlier, but does not see other transactions.
+    # Deferred, so that a policy can be replaced in a single transaction.
+    _active_model_excl = models.Constraint(
+        "EXCLUDE USING btree (model_id WITH =, (COALESCE(company_id, 0)) WITH =) "
+        "WHERE (active IS TRUE) DEFERRABLE INITIALLY DEFERRED",
+        "Only one active AI privacy policy is allowed per model and company.",
+    )
 
     @api.depends("rule_ids")
     def _compute_rule_count(self):
@@ -90,6 +99,17 @@ class AiPrivacyPolicy(models.Model):
                         policy.model_id.display_name,
                     )
                 )
+
+    def copy_data(self, default=None):
+        default = default or {}
+        vals_list = super().copy_data(default=default)
+        for policy, vals in zip(self, vals_list, strict=True):
+            if "name" not in default:
+                vals["name"] = self.env._("%s (copy)", policy.name)
+            if "active" not in default:
+                # There can only be one active policy per model and company.
+                vals["active"] = False
+        return vals_list
 
     def action_open_preview(self):
         self.ensure_one()

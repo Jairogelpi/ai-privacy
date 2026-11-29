@@ -123,3 +123,54 @@ class TestAiPrivacyPolicy(TransactionCase):
                     "action": "block",
                 }
             )
+
+    def test_copy_policy(self):
+        policy = self.env.ref("ai_privacy_guard.preset_policy_res_partner")
+        copy = policy.copy()
+        self.assertFalse(copy.active)
+        self.assertNotEqual(copy.name, policy.name)
+        self.assertEqual(
+            set(copy.rule_ids.mapped("field_name")),
+            set(policy.rule_ids.mapped("field_name")),
+        )
+        self.assertEqual(policy.copy({"name": "Mine"}).name, "Mine")
+
+    @mute_logger("odoo.sql_db")
+    def test_unique_active_policy_in_database(self):
+        """A concurrent transaction is not seen by the Python constraint."""
+        policy = self.env.ref("ai_privacy_guard.preset_policy_res_partner")
+        policy.active = True
+        copy = policy.copy()
+        self.env.flush_all()
+        with self.assertRaises(IntegrityError), self.env.cr.savepoint():
+            self.env.cr.execute(
+                "UPDATE ai_privacy_policy SET active = TRUE WHERE id = %s", (copy.id,)
+            )
+            # What happens on commit.
+            self.env.cr.execute("SET CONSTRAINTS ALL IMMEDIATE")
+
+    def test_replace_policy(self):
+        """Replacing a policy must not depend on the order of the queries."""
+        policy = self.env.ref("ai_privacy_guard.preset_policy_res_partner")
+        policy.active = True
+        copy = policy.copy()
+        policy.active = False
+        copy.active = True
+        self.env.flush_all()
+        self.env.cr.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        self.env.cr.execute("SET CONSTRAINTS ALL DEFERRED")
+        self.assertTrue(copy.active)
+
+    def test_settings(self):
+        settings = self.env["res.config.settings"].create(
+            {
+                "ai_privacy_models_without_policy": "scrub",
+                "ai_privacy_session_ttl_minutes": 5,
+            }
+        )
+        settings.execute()
+        get_param = self.env["ir.config_parameter"].sudo().get_param
+        self.assertEqual(get_param("ai_privacy_guard.models_without_policy"), "scrub")
+        self.assertEqual(self.env["ai.privacy.session"]._get_ttl_minutes(), 5)
+        with self.assertRaises(ValidationError):
+            settings.ai_privacy_session_ttl_minutes = 0

@@ -9,6 +9,7 @@ values misses, but cannot recognize every name: override the engine method
 """
 
 import re
+from itertools import pairwise
 
 from .folding import fold
 
@@ -84,11 +85,18 @@ IDENTIFIERS = (
 # -- Names ----------------------------------------------------------------
 
 _CAPITAL = r"[^\W\d_a-zà-öø-ÿ][\w'’-]*"
-_LINK = r"(?:(?:de|del|la|las|los|y|e|van|von|da|dos) +)"
-NAME_SEQUENCE_RE = re.compile(rf"\b{_CAPITAL}(?: +{_LINK}{{0,2}}{_CAPITAL}){{0,4}}")
+# Any space (e.g. a non-breaking one) but a new line.
+_SPACE = r"[^\S\n]+"
+_LINK = rf"(?:(?:de|del|la|las|los|y|e|van|von|da|dos){_SPACE})"
+NAME_SEQUENCE_RE = re.compile(rf"\b{_CAPITAL}(?:{_SPACE}{_LINK}{{0,2}}{_CAPITAL})*")
+# Words of a name, from its given name or title on.
+NAME_MAX_WORDS = 6
+# Words of the registered names looked for in texts.
+CANDIDATE_MAX_WORDS = 5
+WORD_RE = re.compile(r"\w[\w'’.&-]*")
 _TITLE = r"(?:sr|sra|srta|don|doña|d|dña|dr|dra|mr|mrs|ms|miss)\.?"
 TITLE_RE = re.compile(_TITLE, re.IGNORECASE)
-AFTER_TITLE_RE = re.compile(rf"\b{_TITLE} +\Z", re.IGNORECASE)
+AFTER_TITLE_RE = re.compile(rf"\b{_TITLE}{_SPACE}\Z", re.IGNORECASE)
 TITLE_MAX_LENGTH = 8
 # Only names that are not also common words or places (Rosa, Victoria...).
 GIVEN_NAMES = frozenset(
@@ -182,29 +190,54 @@ def detect_names(text):
     """Yield the ``(start, end, kind)`` of what is written like a person name."""
     for match in NAME_SEQUENCE_RE.finditer(text):
         before = text[max(match.start() - TITLE_MAX_LENGTH, 0) : match.start()]
-        if AFTER_TITLE_RE.search(before):
-            yield match.start(), match.end(), "PERSON"
-            continue
-        words = list(re.finditer(r"[^ ]+", match[0]))
-        for position, word in enumerate(words):
-            if fold(word[0]) in GIVEN_NAMES:
-                yield match.start() + word.start(), match.end(), "PERSON"
-                break
-            if TITLE_RE.fullmatch(word[0]) and position + 1 < len(words):
-                start = words[position + 1].start()
-                yield match.start() + start, match.end(), "PERSON"
-                break
+        words = [
+            (match.start() + word.start(), match.start() + word.end(), word[0])
+            for word in re.finditer(r"\S+", match[0])
+        ]
+        for first, last in _name_ranges(words, bool(AFTER_TITLE_RE.search(before))):
+            yield words[first][0], words[last][1], "PERSON"
+
+
+def _name_ranges(words, follows_title):
+    """Yield the first and last positions of each name in capitalized words.
+
+    In a title or a text in capitals, names are mixed with ordinary words.
+    """
+    first, end = (0, NAME_MAX_WORDS) if follows_title else (None, 0)
+    for position, (_start, _end, word) in enumerate(words):
+        if first is not None and position >= end:
+            yield first, position - 1
+            first = None
+        if fold(word) in GIVEN_NAMES:
+            first = position if first is None else first
+            end = position + NAME_MAX_WORDS
+        elif first is None and TITLE_RE.fullmatch(word) and position + 1 < len(words):
+            first, end = position + 1, position + 1 + NAME_MAX_WORDS
+    if first is not None:
+        yield first, len(words) - 1
 
 
 def name_candidates(text):
-    """Return the sequences of words that could be the name of a record."""
+    """Return the folded sequences of words that could be the name of a record."""
     result = set()
-    for match in NAME_SEQUENCE_RE.finditer(text):
-        words = match[0].split()
-        for start in range(len(words)):
-            for end in range(start + 2, len(words) + 1):
-                result.add(" ".join(words[start:end]))
-    return result
+    for line in re.split(r"[\n;:!?()]+", fold(text)):
+        blocks = [WORD_RE.findall(block) for block in line.split(",")]
+        for words in blocks:
+            result.update(_windows(words))
+        # "Surname, Name", as well as names with a comma ("Acme, Inc.").
+        for left, right in pairwise(blocks):
+            for left_size in range(1, min(len(left), 3) + 1):
+                for right_size in range(1, min(len(right), 2) + 1):
+                    surname = " ".join(left[-left_size:])
+                    name = " ".join(right[:right_size])
+                    result |= {f"{name} {surname}", f"{surname}, {name}"}
+    return result | {candidate.rstrip(".") for candidate in result}
+
+
+def _windows(words):
+    for size in range(2, CANDIDATE_MAX_WORDS + 1):
+        for start in range(len(words) - size + 1):
+            yield " ".join(words[start : start + size])
 
 
 def name_parts(name):

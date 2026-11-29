@@ -38,4 +38,13 @@
         action="action_ai_privacy_audit"
         sequence="20"
     />
+
+    <menuitem
+        id="menu_ai_privacy_settings"
+        name="Settings"
+        parent="menu_ai_privacy_root"
+        action="action_ai_privacy_settings"
+        groups="base.group_system"
+        sequence="100"
+    />
 </odoo>

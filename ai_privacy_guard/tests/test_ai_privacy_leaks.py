@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from odoo import Command, fields
 from odoo.exceptions import AccessError, UserError
+from odoo.service.model import call_kw
 from odoo.tests import TransactionCase, tagged
 
 from ..tools.sanitize_run import SanitizeRun
@@ -391,3 +392,70 @@ class TestAiPrivacyLeaks(TransactionCase):
         self.assertEqual(log.browse()._gc_old(), (1, False))
         self.assertFalse(session.exists())
         self.assertFalse(log.exists())
+
+    def test_mapping_keys(self):
+        run = SanitizeRun(self.env, TokenVault())
+        run.start_record(self.partner)
+        self.Engine._register_known_values(self.partner, run)
+        result = {}
+        value = {"Acme Secreta SL": {"ceo@acme-secreta.test": ["Acme Secreta SL", 1]}}
+        self.Engine._put_structured(result, "json", value, run)
+        self.Engine._scrub_texts(run)
+        self.assertEqual(
+            result, {"json": {"[NAME_01]": {"[REDACTED]": ["[NAME_01]", 1]}}}
+        )
+
+    def test_unusual_separators(self):
+        self.partner.name = "C++ 12345678Z"
+        self.partner.comment = "About C++ 12345678Z and c12345678z"
+        row = self._sanitize(self.partner, "comment")["records"][0]
+        self.assertEqual(row["comment"], "About [NAME_01] and [NAME_01]")
+
+    def test_markdown_escapes(self):
+        key = self._sanitize(self.partner, "name")["session_key"]
+        for text in (r"[NAME\_01]", r"\[NAME\_01\]", r"\[NAME_01\]"):
+            with self.subTest(text=text):
+                self.assertEqual(
+                    self.Engine.restore_response(text, key), "Acme Secreta SL"
+                )
+                # Whatever can be restored must not be forged either.
+                self.assertEqual(
+                    self.Engine.sanitize_text(f"Hi {text}", key), "Hi (NAME_01)"
+                )
+
+    def test_markdown_escapes_in_prefix(self):
+        self.policy.rule_ids.filtered(
+            lambda rule: rule.field_name == "name"
+        ).token_prefix = "MY_NAME"
+        key = self._sanitize(self.partner, "name")["session_key"]
+        self.assertEqual(
+            self.Engine.restore_response(r"[MY\_NAME\_01]", key), "Acme Secreta SL"
+        )
+
+    def test_restore_is_batched(self):
+        partners = self.env["res.partner"].create(
+            [{"name": f"Batch {i}"} for i in range(50)]
+        )
+        result = self._sanitize(partners, "name")
+        text = " ".join(row["name"] for row in result["records"])
+        self.env.invalidate_all()
+        before = self.env.cr.sql_log_count
+        restored = self.Engine.restore_response(text, result["session_key"])
+        self.assertEqual(restored, " ".join(partners.mapped("name")))
+        self.assertLess(self.env.cr.sql_log_count - before, 25)
+
+    def test_rpc_arguments(self):
+        ids = self.partner.ids
+        for args in (
+            ["res.partner", "1"],
+            ["res.partner", None],
+            ["res.partner", ["1"]],
+            ["res.partner", [True]],
+            ["res.partner", ids, "name"],
+            ["res.partner", ids, [1]],
+            ["res.partner", ids, ["nmae"]],
+        ):
+            with self.subTest(args=args), self.assertRaises(UserError):
+                call_kw(self.Engine, "sanitize", args, {})
+        with self.assertRaises(AccessError):
+            call_kw(self.Engine, "sanitize_records", [ids], {})

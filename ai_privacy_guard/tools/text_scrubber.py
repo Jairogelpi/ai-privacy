@@ -28,6 +28,7 @@ COUNTRY_CODE_MAX_DIGITS = 3
 NATIONAL_NUMBER_MIN_DIGITS = 8
 
 INDEX_SIZE = 3
+BRACKET_RE = re.compile(r"[\[\]\\]")
 NON_WORD_RE = re.compile(r"[\W_]+")
 WORD_RE = re.compile(r"[^\W_]+")
 
@@ -83,7 +84,10 @@ class _Value:
                 )
             # What any occurrence is sure to contain, separators aside.
             self.core = compact[optional:]
-            self.pattern = self._identifier_pattern(compact, optional, digits)
+            # Its own separators may be others than the usual ones.
+            exact = self._words_pattern(folded)
+            flexible = self._identifier_pattern(compact, optional, digits)
+            self.pattern = f"{exact}|{flexible}"
         else:
             self.core = compact
             self.pattern = self._words_pattern(folded)
@@ -274,7 +278,7 @@ class TextScrubber:
 
     def _known_replacement(self, key, settings):
         if key is None:
-            return lambda original: f"({original[1:-1].strip()})"
+            return lambda original: f"({BRACKET_RE.sub('', original).strip()})"
         owners = self._vault.owners.get(key)
         # A reversible token is more useful than a placeholder: let it win.
         if owners:

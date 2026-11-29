@@ -26,6 +26,16 @@ def fold_with_positions(text):
     return "".join(folded), positions
 
 
+def latin_folding_table():
+    """Return the accented Latin letters and, in the same order, their folding.
+
+    To fold in SQL, where neither ``unaccent`` nor the locale can be relied on.
+    """
+    pairs = [(char, _fold_char(char)) for char in map(chr, range(0xC0, 0x180))]
+    pairs = [(char, folded) for char, folded in pairs if len(folded) == 1]
+    return "".join(char for char, _f in pairs), "".join(f for _char, f in pairs)
+
+
 def fold(text):
     return fold_with_positions(text)[0]
 

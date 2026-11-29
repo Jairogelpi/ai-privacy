@@ -26,6 +26,8 @@ class SanitizeRun:
     action_count: int = 0
     # ``(container, key, settings)`` of every outbound text still to be scrubbed.
     text_slots: list = dataclass_field(default_factory=list)
+    # ``(mapping, settings)`` of every mapping whose keys are text.
+    key_slots: list = dataclass_field(default_factory=list)
     _resolvers: dict = dataclass_field(default_factory=dict)
 
     @property
@@ -75,6 +77,11 @@ class SanitizeRun:
         if text:
             self.text_slots.append((container, key, settings or self.settings))
 
+    def put_mapping(self, container, key):
+        container[key] = {}
+        self.key_slots.append((container[key], self.settings))
+        return container[key]
+
     def add_context(self, record, token_id):
         """Note that a token is related to the record being processed."""
         if self.settings.contexts:
@@ -97,3 +104,8 @@ class SanitizeRun:
             original = container[key]
             container[key] = scrubber.scrub(original, settings)
             self.action_count += container[key] != original
+        for mapping, settings in self.key_slots:
+            items = list(mapping.items())
+            mapping.clear()
+            for key, value in items:
+                mapping[scrubber.scrub(key, settings)] = value

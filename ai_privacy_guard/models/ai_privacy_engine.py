@@ -1,6 +1,7 @@
 # Copyright 2026 jairogelpi
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl-3.0).
 
+from collections import defaultdict
 from collections.abc import Mapping
 
 from odoo import api, models
@@ -51,6 +52,7 @@ class AiPrivacyEngine(models.AbstractModel):
         """RPC-friendly entry point that browses records and sanitizes them."""
         if model_name not in self.env:
             raise UserError(self.env._("Unknown model: %s", model_name))
+        self._check_arguments(res_ids, field_names)
         return self.sanitize_records(
             self.env[model_name].browse(res_ids),
             field_names=field_names,
@@ -58,6 +60,7 @@ class AiPrivacyEngine(models.AbstractModel):
             context_source=context_source,
         )
 
+    @api.private
     @api.model
     def sanitize_records(
         self,
@@ -138,8 +141,12 @@ class AiPrivacyEngine(models.AbstractModel):
         data = self.env["ai.privacy.session"]._read_session(session_key)
         if not text or not isinstance(text, str):
             return text
-        restored_text, restored = TokenVault(data).restore(
-            text, self._user_can_read_any
+        vault = TokenVault(data)
+        readable = self._readable_sources(vault.sources_in(text))
+        restored_text, restored = vault.restore(
+            text,
+            # Values without source were typed by the owner of the session.
+            lambda sources: not sources or any(tuple(s) in readable for s in sources),
         )
         origins = {tuple(source[:2]) for sources in restored for source in sources}
         self.env["ai.privacy.audit"]._log_event(
@@ -156,6 +163,19 @@ class AiPrivacyEngine(models.AbstractModel):
     # ------------------------------------------------------------------
     # Field selection and access
     # ------------------------------------------------------------------
+
+    @api.model
+    def _check_arguments(self, res_ids, field_names):
+        """Check what comes from RPC, to fail clearly rather than send less."""
+        if not isinstance(res_ids, list | tuple) or not all(
+            type(res_id) is int for res_id in res_ids
+        ):
+            raise UserError(self.env._("Record IDs must be a list of integers."))
+        if field_names is not None and (
+            not isinstance(field_names, list | tuple)
+            or not all(isinstance(name, str) for name in field_names)
+        ):
+            raise UserError(self.env._("Field names must be a list of strings."))
 
     @api.model
     def _check_sendable(self, records, run):
@@ -191,7 +211,16 @@ class AiPrivacyEngine(models.AbstractModel):
                 and not name.startswith(TECHNICAL_PREFIXES)
             ]
         else:
-            candidates = [name for name in field_names if name in records._fields]
+            unknown = [name for name in field_names if name not in records._fields]
+            if unknown:
+                raise UserError(
+                    self.env._(
+                        "Unknown fields of model %(model)s: %(fields)s",
+                        model=records._name,
+                        fields=", ".join(unknown),
+                    )
+                )
+            candidates = field_names
         return [
             name
             for name in candidates
@@ -199,19 +228,27 @@ class AiPrivacyEngine(models.AbstractModel):
         ]
 
     @api.model
-    def _user_can_read_any(self, sources):
-        """Return whether the user can read any of the sources of a value.
-
-        Values without source were typed by the owner of the session.
-        """
-        return not sources or any(self._user_can_read(*source) for source in sources)
+    def _readable_sources(self, sources):
+        """Return which ``(model, res_id, field)`` the user can read."""
+        ids_by_model = defaultdict(set)
+        for model_name, res_id, _field_name in sources:
+            if model_name in self.env:
+                ids_by_model[model_name].add(res_id)
+        readable = {}
+        for model_name, ids in ids_by_model.items():
+            records = self.env[model_name].browse(ids).exists()
+            readable[model_name] = records._filtered_access("read")
+        return {
+            (model_name, res_id, field_name)
+            for model_name, res_id, field_name in sources
+            if model_name in readable
+            and self._is_source_readable(readable[model_name], res_id, field_name)
+        }
 
     @api.model
-    def _user_can_read(self, model_name, res_id, field_name):
-        if model_name not in self.env:
-            return False
-        record = self.env[model_name].browse(res_id).exists()
-        if not record or not record.has_access("read"):
+    def _is_source_readable(self, readable, res_id, field_name):
+        record = readable.browse(res_id)
+        if record not in readable:
             return False
         if field_name is None:
             return True
@@ -289,7 +326,7 @@ class AiPrivacyEngine(models.AbstractModel):
         if not names:
             return
         partners = self.env["res.partner"].sudo().with_context(active_test=False)
-        partners = partners.search([("name", "in", list(names))])
+        partners = partners._ai_privacy_search_names(names)
         readable = partners.with_env(self.env)._filtered_access("read")
         for partner in partners:
             if partner in readable:
@@ -475,9 +512,9 @@ class AiPrivacyEngine(models.AbstractModel):
             items, _action = self._sanitize_relation(value.exists(), None, run)
             container[key] = items if len(items) > 1 else (items or [False])[0]
         elif isinstance(value, Mapping):
-            container[key] = {}
+            mapping = run.put_mapping(container, key)
             for child_key, child in value.items():
-                self._put_structured(container[key], str(child_key), child, run)
+                self._put_structured(mapping, str(child_key), child, run)
         elif isinstance(value, list | tuple):
             container[key] = [None] * len(value)
             for position, child in enumerate(value):

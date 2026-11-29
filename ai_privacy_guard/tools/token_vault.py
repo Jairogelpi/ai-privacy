@@ -11,8 +11,10 @@ from .folding import fold_key
 # Single grammar for everything that could be read back as a token. Outbound
 # neutralization and inbound restoration must share it: anything restoration
 # accepts but neutralization ignores is an injection vector.
+# Underscores and brackets may be escaped, as language models write Markdown.
 TOKEN_LIKE_PATTERN = (
-    r"\[\s*([A-Za-z][A-Za-z0-9_]*?)[ _-]?(\d{1,9})(?:[ _-]?([A-Za-z]{1,3}))?\s*\]"
+    r"\\?\[\s*([A-Za-z](?:[A-Za-z0-9]|\\?_)*?)(?:\\?[ _-])?(\d{1,9})"
+    r"(?:(?:\\?[ _-])?([A-Za-z]{1,3}))?\s*\\?\]"
 )
 TOKEN_LIKE_RE = re.compile(TOKEN_LIKE_PATTERN)
 
@@ -176,6 +178,18 @@ class TokenVault:
             self._add_sources(self._tokens[token_id], entry["sources"])
         return self.variant(token_id, value)
 
+    def _entry(self, match):
+        """Return the data of the token of a match, if there is such a token."""
+        prefix = match[1].replace("\\", "").upper()
+        return self._tokens.get(f"{prefix}_{int(match[2]):02d}")
+
+    def sources_in(self, text):
+        """Return the sources of every token in a text."""
+        entries = map(self._entry, TOKEN_LIKE_RE.finditer(text))
+        return {
+            tuple(source) for entry in entries if entry for source in entry["sources"]
+        }
+
     def restore(self, text, can_restore):
         """Replace tokens for which ``can_restore(sources)`` is true.
 
@@ -184,7 +198,7 @@ class TokenVault:
         restored = []
 
         def _replace(match):
-            entry = self._tokens.get(f"{match[1].upper()}_{int(match[2]):02d}")
+            entry = self._entry(match)
             position = _position(match[3]) if match[3] else 0
             if not entry or position >= len(entry["values"]):
                 return match[0]

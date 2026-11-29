@@ -11,6 +11,7 @@ class AiPrivacyTerm(models.Model):
     _name = "ai.privacy.term"
     _description = "AI Privacy Term"
     _order = "name, id"
+    _check_company_auto = True
 
     name = fields.Char(
         string="Term",
@@ -21,6 +22,7 @@ class AiPrivacyTerm(models.Model):
         "res.partner",
         string="Contact",
         ondelete="cascade",
+        check_company=True,
         help="Contact the term refers to: it is replaced with the token of the "
         "contact, so that the AI knows who it is about. Otherwise it is redacted.",
     )

@@ -7,14 +7,14 @@
         "Block, redact, scale or reversibly pseudonymize Odoo fields "
         "before sending data to AI/LLM providers"
     ),
-    "version": "19.0.1.2.0",
+    "version": "19.0.1.3.0",
     "category": "Tools",
     "author": "jairogelpi",
     "website": "https://github.com/jairogelpi/ai-privacy",
     "license": "AGPL-3",
     "development_status": "Alpha",
     "maintainers": ["jairogelpi"],
-    "depends": ["web"],
+    "depends": ["base_setup"],
     "external_dependencies": {"python": ["cryptography"]},
     "data": [
         "security/ai_privacy_security.xml",
@@ -25,6 +25,7 @@
         "views/ai_privacy_term_views.xml",
         "views/ai_privacy_audit_views.xml",
         "views/ai_privacy_preview_views.xml",
+        "views/res_config_settings_views.xml",
         "views/ai_privacy_menus.xml",
     ],
     "demo": [

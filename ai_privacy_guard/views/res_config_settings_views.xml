@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.form.ai.privacy</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app
+                    data-string="AI Privacy"
+                    string="AI Privacy"
+                    name="ai_privacy_guard"
+                    logo="/ai_privacy_guard/static/description/icon.png"
+                    groups="base.group_system"
+                >
+                    <block title="Data Sent to AI Providers" name="ai_privacy_sending">
+                        <setting
+                            id="ai_privacy_models_without_policy"
+                            help="What to do with records of models that have no policy"
+                        >
+                            <field name="ai_privacy_models_without_policy" widget="radio"/>
+                        </setting>
+                    </block>
+                    <block title="Retention" name="ai_privacy_retention">
+                        <setting
+                            id="ai_privacy_session_ttl"
+                            help="Time without use after which replies can no longer be restored"
+                        >
+                            <field name="ai_privacy_session_ttl_minutes" class="oe_inline"/> minutes
+                        </setting>
+                        <setting
+                            id="ai_privacy_audit_retention"
+                            help="Time after which audit entries are deleted"
+                        >
+                            <field name="ai_privacy_audit_retention_days" class="oe_inline"/> days
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_ai_privacy_settings" model="ir.actions.act_window">
+        <field name="name">Settings</field>
+        <field name="res_model">res.config.settings</field>
+        <field name="view_mode">form</field>
+        <field name="context">{'module': 'ai_privacy_guard'}</field>
+    </record>
+</odoo>

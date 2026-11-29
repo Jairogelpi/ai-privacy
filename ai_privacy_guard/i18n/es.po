@@ -17,6 +17,12 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 
 #. module: ai_privacy_guard
+#. odoo-python
+#: code:addons/ai_privacy_guard/models/ai_privacy_policy.py:0
+msgid "%s (copy)"
+msgstr "%s (copia)"
+
+#. module: ai_privacy_guard
 #: model:ir.model.constraint,message:ai_privacy_guard.constraint_ai_privacy_rule_policy_field_uniq
 msgid "A field can only appear once in the same privacy policy."
 msgstr ""
@@ -26,6 +32,7 @@ msgstr ""
 #: model:ir.module.category,name:ai_privacy_guard.module_category_ai_privacy
 #: model:ir.ui.menu,name:ai_privacy_guard.menu_ai_privacy_root
 #: model:res.groups.privilege,name:ai_privacy_guard.res_groups_privilege_ai_privacy
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard.res_config_settings_view_form
 msgid "AI Privacy"
 msgstr "Privacidad IA"
 
@@ -81,6 +88,12 @@ msgid ""
 msgstr ""
 "Análisis de la IA: no se han detectado tokens reversibles en los datos "
 "enviados."
+
+#. module: ai_privacy_guard
+#. odoo-python
+#: code:addons/ai_privacy_guard/models/res_config_settings.py:0
+msgid "AI privacy periods must be strictly positive."
+msgstr "Los periodos de privacidad IA deben ser estrictamente positivos."
 
 #. module: ai_privacy_guard
 #: model:ir.model.fields.selection,name:ai_privacy_guard.selection__ai_privacy_audit__context_source__api
@@ -180,6 +193,11 @@ msgid "Audit Log"
 msgstr "Auditoría"
 
 #. module: ai_privacy_guard
+#: model:ir.model.fields,field_description:ai_privacy_guard.field_res_config_settings__ai_privacy_audit_retention_days
+msgid "Audit Retention"
+msgstr "Conservación de la auditoría"
+
+#. module: ai_privacy_guard
 #: model:ir.model.fields.selection,name:ai_privacy_guard.selection__ai_privacy_rule__action__block
 msgid "Block"
 msgstr "Bloquear"
@@ -215,6 +233,12 @@ msgid "Company"
 msgstr "Compañía"
 
 #. module: ai_privacy_guard
+#: model:ir.model,name:ai_privacy_guard.model_res_config_settings
+msgid "Config Settings"
+msgstr "Ajustes de configuración"
+
+#. module: ai_privacy_guard
+#: model:ir.model,name:ai_privacy_guard.model_res_partner
 #: model:ir.model.fields,field_description:ai_privacy_guard.field_ai_privacy_term__partner_id
 msgid "Contact"
 msgstr "Contacto"
@@ -232,6 +256,11 @@ msgstr ""
 #: model:ir.model.fields,field_description:ai_privacy_guard.field_ai_privacy_audit__context_source
 msgid "Context Source"
 msgstr "Origen"
+
+#. module: ai_privacy_guard
+#: model_terms:ir.actions.act_window,help:ai_privacy_guard.action_ai_privacy_policy
+msgid "Create a policy for each model to be sent to AI providers"
+msgstr "Cree una política para cada modelo que se envíe a proveedores de IA"
 
 #. module: ai_privacy_guard
 #: model:ir.model.fields,field_description:ai_privacy_guard.field_ai_privacy_audit__create_uid
@@ -252,6 +281,11 @@ msgid "Created on"
 msgstr "Creado el"
 
 #. module: ai_privacy_guard
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard.res_config_settings_view_form
+msgid "Data Sent to AI Providers"
+msgstr "Datos enviados a proveedores de IA"
+
+#. module: ai_privacy_guard
 #: model:ir.model.fields.selection,name:ai_privacy_guard.selection__ai_privacy_policy__mode__denylist
 msgid "Deny list (only listed fields are masked)"
 msgstr "Lista de denegados (solo se enmascaran los campos incluidos)"
@@ -263,6 +297,8 @@ msgstr "Lista de denegados (solo se enmascaran los campos incluidos)"
 #: model:ir.model.fields,field_description:ai_privacy_guard.field_ai_privacy_rule__display_name
 #: model:ir.model.fields,field_description:ai_privacy_guard.field_ai_privacy_session__display_name
 #: model:ir.model.fields,field_description:ai_privacy_guard.field_ai_privacy_term__display_name
+#: model:ir.model.fields,field_description:ai_privacy_guard.field_res_config_settings__display_name
+#: model:ir.model.fields,field_description:ai_privacy_guard.field_res_partner__display_name
 msgid "Display Name"
 msgstr "Nombre mostrado"
 
@@ -311,6 +347,12 @@ msgid "Field Type"
 msgstr "Tipo de campo"
 
 #. module: ai_privacy_guard
+#. odoo-python
+#: code:addons/ai_privacy_guard/models/ai_privacy_engine.py:0
+msgid "Field names must be a list of strings."
+msgstr "Los nombres de campos deben ser una lista de textos."
+
+#. module: ai_privacy_guard
 #: model:ir.model.fields,field_description:ai_privacy_guard.field_ai_privacy_audit__fields_masked
 msgid "Fields Masked"
 msgstr "Campos enmascarados"
@@ -339,6 +381,8 @@ msgstr "Generalizado"
 #: model:ir.model.fields,field_description:ai_privacy_guard.field_ai_privacy_rule__id
 #: model:ir.model.fields,field_description:ai_privacy_guard.field_ai_privacy_session__id
 #: model:ir.model.fields,field_description:ai_privacy_guard.field_ai_privacy_term__id
+#: model:ir.model.fields,field_description:ai_privacy_guard.field_res_config_settings__id
+#: model:ir.model.fields,field_description:ai_privacy_guard.field_res_partner__id
 msgid "ID"
 msgstr ""
 
@@ -440,6 +484,18 @@ msgid "Model Name"
 msgstr "Nombre del modelo"
 
 #. module: ai_privacy_guard
+#: model:ir.model.fields,field_description:ai_privacy_guard.field_res_config_settings__ai_privacy_models_without_policy
+msgid "Models Without Policy"
+msgstr "Modelos sin política"
+
+#. module: ai_privacy_guard
+#: model_terms:ir.actions.act_window,help:ai_privacy_guard.action_ai_privacy_policy
+msgid "Models without policy are refused unless the settings say otherwise."
+msgstr ""
+"Los modelos sin política se rechazan salvo que los ajustes indiquen lo "
+"contrario."
+
+#. module: ai_privacy_guard
 #: model:ir.model.fields,field_description:ai_privacy_guard.field_ai_privacy_policy__name
 msgid "Name"
 msgstr "Nombre"
@@ -486,6 +542,7 @@ msgstr "Solo campos afectados"
 #. module: ai_privacy_guard
 #. odoo-python
 #: code:addons/ai_privacy_guard/models/ai_privacy_policy.py:0
+#: model:ir.model.constraint,message:ai_privacy_guard.constraint_ai_privacy_policy_active_model_excl
 msgid "Only one active AI privacy policy is allowed per model and company."
 msgstr "Solo se permite una política activa por modelo y compañía."
 
@@ -579,6 +636,12 @@ msgstr "Número de registros"
 
 #. module: ai_privacy_guard
 #. odoo-python
+#: code:addons/ai_privacy_guard/models/ai_privacy_engine.py:0
+msgid "Record IDs must be a list of integers."
+msgstr "Los ID de registros deben ser una lista de enteros."
+
+#. module: ai_privacy_guard
+#. odoo-python
 #: code:addons/ai_privacy_guard/models/ai_privacy_preview.py:0
 msgid "Record not found."
 msgstr "No se ha encontrado el registro."
@@ -609,6 +672,11 @@ msgid "Redacted"
 msgstr "Ocultado"
 
 #. module: ai_privacy_guard
+#: model:ir.model.fields.selection,name:ai_privacy_guard.selection__res_config_settings__ai_privacy_models_without_policy__block
+msgid "Refuse to send them"
+msgstr "Negarse a enviarlos"
+
+#. module: ai_privacy_guard
 #: model:ir.model.fields,help:ai_privacy_guard.field_ai_privacy_policy__apply_on_free_text
 msgid ""
 "Replace known sensitive values found inside unmasked text or HTML fields."
@@ -633,6 +701,11 @@ msgstr "Restaurar respuesta"
 #: code:addons/ai_privacy_guard/static/src/components/privacy_preview/privacy_preview.xml:0
 msgid "Restored output for Odoo user"
 msgstr "Respuesta restaurada para el usuario"
+
+#. module: ai_privacy_guard
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard.res_config_settings_view_form
+msgid "Retention"
+msgstr "Conservación"
 
 #. module: ai_privacy_guard
 #: model:ir.model.fields,field_description:ai_privacy_guard.field_ai_privacy_policy__rule_ids
@@ -696,15 +769,31 @@ msgstr ""
 "Seleccione un registro para comparar los datos antes y después del saneado."
 
 #. module: ai_privacy_guard
+#: model:ir.model.fields.selection,name:ai_privacy_guard.selection__res_config_settings__ai_privacy_models_without_policy__scrub
+msgid "Send them, scrubbing known values"
+msgstr "Enviarlos, limpiando los valores conocidos"
+
+#. module: ai_privacy_guard
 #: model:ir.actions.act_window,name:ai_privacy_guard.action_ai_privacy_term
 #: model:ir.ui.menu,name:ai_privacy_guard.menu_ai_privacy_term
 msgid "Sensitive Terms"
 msgstr "Términos sensibles"
 
 #. module: ai_privacy_guard
+#: model:ir.model.fields,field_description:ai_privacy_guard.field_res_config_settings__ai_privacy_session_ttl_minutes
+msgid "Session Duration"
+msgstr "Duración de la sesión"
+
+#. module: ai_privacy_guard
 #: model:ir.model.fields,field_description:ai_privacy_guard.field_ai_privacy_audit__session_ref
 msgid "Session Ref"
 msgstr "Ref. de sesión"
+
+#. module: ai_privacy_guard
+#: model:ir.actions.act_window,name:ai_privacy_guard.action_ai_privacy_settings
+#: model:ir.ui.menu,name:ai_privacy_guard.menu_ai_privacy_settings
+msgid "Settings"
+msgstr "Ajustes"
 
 #. module: ai_privacy_guard
 #. odoo-javascript
@@ -744,6 +833,16 @@ msgstr ""
 "Falta el secreto de la base de datos: no se pueden cifrar las sesiones."
 
 #. module: ai_privacy_guard
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard.res_config_settings_view_form
+msgid "Time after which audit entries are deleted"
+msgstr "Tiempo tras el que se borran las entradas de auditoría"
+
+#. module: ai_privacy_guard
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard.res_config_settings_view_form
+msgid "Time without use after which replies can no longer be restored"
+msgstr "Tiempo sin uso tras el que ya no se pueden restaurar las respuestas"
+
+#. module: ai_privacy_guard
 #: model:ir.model.fields,field_description:ai_privacy_guard.field_ai_privacy_rule__token_prefix
 msgid "Token Prefix"
 msgstr "Prefijo del token"
@@ -766,6 +865,12 @@ msgstr "Referencia SHA-256 truncada de la clave de sesión."
 #. module: ai_privacy_guard
 #. odoo-python
 #: code:addons/ai_privacy_guard/models/ai_privacy_engine.py:0
+msgid "Unknown fields of model %(model)s: %(fields)s"
+msgstr "Campos desconocidos del modelo %(model)s: %(fields)s"
+
+#. module: ai_privacy_guard
+#. odoo-python
+#: code:addons/ai_privacy_guard/models/ai_privacy_engine.py:0
 #: code:addons/ai_privacy_guard/models/ai_privacy_preview.py:0
 msgid "Unknown model: %s"
 msgstr "Modelo desconocido: %s"
@@ -783,10 +888,20 @@ msgid "User"
 msgstr "Usuario"
 
 #. module: ai_privacy_guard
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard.res_config_settings_view_form
+msgid "What to do with records of models that have no policy"
+msgstr "Qué hacer con los registros de modelos que no tienen política"
+
+#. module: ai_privacy_guard
 #. odoo-python
 #: code:addons/ai_privacy_guard/models/ai_privacy_session.py:0
 msgid "You are not allowed to access another user's privacy session."
 msgstr "No puede acceder a la sesión de privacidad de otro usuario."
+
+#. module: ai_privacy_guard
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard.res_config_settings_view_form
+msgid "days"
+msgstr "días"
 
 #. module: ai_privacy_guard
 #: model_terms:ir.ui.view,arch_db:ai_privacy_guard.ai_privacy_policy_view_form
@@ -798,6 +913,11 @@ msgstr "p. ej. RGPD - Contactos"
 #: code:addons/ai_privacy_guard/static/src/components/privacy_preview/privacy_preview.xml:0
 msgid "empty"
 msgstr "vacío"
+
+#. module: ai_privacy_guard
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard.res_config_settings_view_form
+msgid "minutes"
+msgstr "minutos"
 
 #. module: ai_privacy_guard
 #. odoo-javascript
