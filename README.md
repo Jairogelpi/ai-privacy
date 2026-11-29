@@ -30,3 +30,7 @@ docker compose -f docker-compose.test.yml down -v
 ## AI entity recognition (optional)
 
 `ai_privacy_guard_ner` adds a self-hosted language model ([GLiNER](https://github.com/urchade/GLiNER)) that finds the personal data rules cannot. See its [README](ai_privacy_guard_ner/README.rst).
+
+## Assistant (optional)
+
+`ai_privacy_guard_assistant` lets users ask an AI about a record. The provider only sees tokens; the answer is read with the real names. See its [README](ai_privacy_guard_assistant/README.rst).

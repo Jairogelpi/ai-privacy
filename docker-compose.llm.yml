@@ -1,0 +1,16 @@
+# Local AI for ai_privacy_guard_assistant. Attach Odoo to the network
+# "ai-privacy-llm", where it is reachable as http://llm:11434/v1. It has no ports
+# published and no access to the Internet.
+name: ai-privacy-llm
+
+services:
+  llm:
+    build: ./llm_service
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    networks: [llm]
+
+networks:
+  llm:
+    name: ai-privacy-llm
+    internal: true

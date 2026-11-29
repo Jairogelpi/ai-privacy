@@ -19,7 +19,7 @@ repos:
           pylint --load-plugins=pylint_odoo --disable=all --enable=odoolint
           --valid-odoo-versions=19.0
           --manifest-required-authors=jairogelpi
-          ai_privacy_guard ai_privacy_guard_ner
+          ai_privacy_guard ai_privacy_guard_ner ai_privacy_guard_assistant
         language: python
         pass_filenames: false
         types: [python]

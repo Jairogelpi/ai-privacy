@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="ai_privacy_ask_view_form" model="ir.ui.view">
+        <field name="name">ai.privacy.ask.form</field>
+        <field name="model">ai.privacy.ask</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="alert alert-warning" role="alert" invisible="not error">
+                        <field name="error"/>
+                    </div>
+                    <group>
+                        <field name="record_ref" options="{'no_create': True}"/>
+                        <field
+                            name="question"
+                            placeholder="e.g. Summarize what we know about this customer"
+                        />
+                    </group>
+                    <div
+                        class="alert alert-success"
+                        role="status"
+                        name="answer"
+                        invisible="not answer"
+                    >
+                        <div class="fw-bold mb-1">Answer</div>
+                        <field name="answer" nolabel="1"/>
+                    </div>
+                    <notebook invisible="not sent" groups="ai_privacy_guard.group_ai_privacy_manager">
+                        <page string="Sent to the AI" name="sent">
+                            <field name="sent"/>
+                        </page>
+                        <page string="Received From the AI" name="received">
+                            <field name="received"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <footer>
+                    <button
+                        name="action_ask"
+                        type="object"
+                        string="Ask"
+                        class="btn-primary"
+                        data-hotkey="q"
+                    />
+                    <button string="Close" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_ai_privacy_ask" model="ir.actions.act_window">
+        <field name="name">Ask the AI</field>
+        <field name="res_model">ai.privacy.ask</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <record id="action_ai_privacy_ask_partner" model="ir.actions.act_window">
+        <field name="name">Ask the AI</field>
+        <field name="res_model">ai.privacy.ask</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="binding_model_id" ref="base.model_res_partner"/>
+        <field name="binding_view_types">form</field>
+        <field name="group_ids" eval="[Command.link(ref('base.group_user'))]"/>
+    </record>
+
+    <menuitem
+        id="menu_ai_privacy_ask"
+        name="Ask the AI"
+        parent="ai_privacy_guard.menu_ai_privacy_root"
+        action="action_ai_privacy_ask"
+        sequence="1"
+    />
+</odoo>
