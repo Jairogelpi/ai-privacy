@@ -5,7 +5,7 @@
 
 These are heuristics for Spanish and English. They reduce what a list of known
 values misses, but cannot recognize every name: override the engine method
-``_detect_entities`` to plug in a language model.
+``_detect_entities_batch`` to plug in a language model.
 """
 
 import re

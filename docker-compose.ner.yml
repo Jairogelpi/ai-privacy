@@ -1,0 +1,19 @@
+# Entity recognition service for ai_privacy_guard_ner. Attach Odoo to the network
+# "ai-privacy-ner", where it is reachable as http://ner:8000. It has no ports
+# published and no access to the Internet, as it receives the original texts.
+name: ai-privacy-ner
+
+services:
+  ner:
+    build: ./ner_service
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [ner]
+
+networks:
+  ner:
+    name: ai-privacy-ner
+    internal: true

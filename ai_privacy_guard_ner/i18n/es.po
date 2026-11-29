@@ -1,0 +1,128 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261123\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-29 21:28+0000\n"
+"PO-Revision-Date: 2026-11-29 21:28+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+
+#. module: ai_privacy_guard_ner
+#: model:ir.model,name:ai_privacy_guard_ner.model_ai_privacy_engine
+msgid "AI Privacy Pseudonymization Engine"
+msgstr "Motor de seudonimización de privacidad IA"
+
+#. module: ai_privacy_guard_ner
+#: model:ir.model,name:ai_privacy_guard_ner.model_res_config_settings
+msgid "Config Settings"
+msgstr "Ajustes de configuración"
+
+#. module: ai_privacy_guard_ner
+#: model:ir.model.fields,field_description:ai_privacy_guard_ner.field_ai_privacy_engine__display_name
+#: model:ir.model.fields,field_description:ai_privacy_guard_ner.field_res_config_settings__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: ai_privacy_guard_ner
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard_ner.res_config_settings_view_form
+msgid "Entity Recognition"
+msgstr "Reconocimiento de entidades"
+
+#. module: ai_privacy_guard_ner
+#: model:ir.model.fields,field_description:ai_privacy_guard_ner.field_res_config_settings__ai_privacy_ner_url
+msgid "Entity Recognition Service"
+msgstr "Servicio de reconocimiento de entidades"
+
+#. module: ai_privacy_guard_ner
+#: model:ir.model.fields,field_description:ai_privacy_guard_ner.field_ai_privacy_engine__id
+#: model:ir.model.fields,field_description:ai_privacy_guard_ner.field_res_config_settings__id
+msgid "ID"
+msgstr ""
+
+#. module: ai_privacy_guard_ner
+#: model:ir.model.fields,field_description:ai_privacy_guard_ner.field_res_config_settings__ai_privacy_ner_failure
+msgid "If The Service Fails"
+msgstr "Si el servicio falla"
+
+#. module: ai_privacy_guard_ner
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard_ner.res_config_settings_view_form
+msgid ""
+"It receives the original texts: host it yourself. Leave empty to only use "
+"rules"
+msgstr ""
+"Recibe los textos originales: alójelo usted. Déjelo vacío para usar solo "
+"reglas"
+
+#. module: ai_privacy_guard_ner
+#: model:ir.model.fields,field_description:ai_privacy_guard_ner.field_res_config_settings__ai_privacy_ner_language
+msgid "Language"
+msgstr "Idioma"
+
+#. module: ai_privacy_guard_ner
+#: model:ir.model.fields,field_description:ai_privacy_guard_ner.field_res_config_settings__ai_privacy_ner_min_score
+msgid "Minimum Score"
+msgstr "Puntuación mínima"
+
+#. module: ai_privacy_guard_ner
+#. odoo-python
+#: code:addons/ai_privacy_guard_ner/models/ai_privacy_engine.py:0
+msgid ""
+"Nothing was sent: the entity recognition service could not analyze the texts"
+" (%s)."
+msgstr ""
+"No se ha enviado nada: el servicio de reconocimiento de entidades no ha "
+"podido analizar los textos (%s)."
+
+#. module: ai_privacy_guard_ner
+#: model:ir.model.fields.selection,name:ai_privacy_guard_ner.selection__res_config_settings__ai_privacy_ner_failure__block
+msgid "Send nothing"
+msgstr "No enviar nada"
+
+#. module: ai_privacy_guard_ner
+#: model:ir.model.fields.selection,name:ai_privacy_guard_ner.selection__res_config_settings__ai_privacy_ner_failure__rules
+msgid "Send what the rules alone would"
+msgstr "Enviar lo que enviarían las reglas por sí solas"
+
+#. module: ai_privacy_guard_ner
+#. odoo-python
+#: code:addons/ai_privacy_guard_ner/models/res_config_settings.py:0
+msgid "The entity recognition service must be a HTTP URL."
+msgstr "El servicio de reconocimiento de entidades debe ser una URL HTTP."
+
+#. module: ai_privacy_guard_ner
+#. odoo-python
+#: code:addons/ai_privacy_guard_ner/models/res_config_settings.py:0
+msgid "The minimum score must be between 0 and 1."
+msgstr "La puntuación mínima debe estar entre 0 y 1."
+
+#. module: ai_privacy_guard_ner
+#. odoo-python
+#: code:addons/ai_privacy_guard_ner/models/res_config_settings.py:0
+msgid "The timeout must be strictly positive."
+msgstr "El tiempo de espera debe ser estrictamente positivo."
+
+#. module: ai_privacy_guard_ner
+#: model:ir.model.fields,field_description:ai_privacy_guard_ner.field_res_config_settings__ai_privacy_ner_timeout
+msgid "Timeout"
+msgstr "Tiempo de espera"
+
+#. module: ai_privacy_guard_ner
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard_ner.res_config_settings_view_form
+msgid "What to do when texts cannot be analyzed"
+msgstr "Qué hacer cuando no se pueden analizar los textos"
+
+#. module: ai_privacy_guard_ner
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard_ner.res_config_settings_view_form
+msgid "e.g. http://ner:8000"
+msgstr "p. ej. http://ner:8000"
+
+#. module: ai_privacy_guard_ner
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard_ner.res_config_settings_view_form
+msgid "seconds"
+msgstr "segundos"

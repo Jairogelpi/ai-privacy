@@ -18,6 +18,17 @@ jobs:
       - run: pip install pre-commit
       - run: pre-commit run --all-files --show-diff-on-failure
 
+  ner_service:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install flask==3.1.3
+      - run: python -m unittest -v
+        working-directory: ner_service
+
   odoo:
     runs-on: ubuntu-latest
     steps:

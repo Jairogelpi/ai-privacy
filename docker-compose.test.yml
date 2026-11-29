@@ -37,8 +37,8 @@ services:
       odoo
       --addons-path=/mnt/extra-addons,/usr/lib/python3/dist-packages/odoo/addons
       -d aipg_test
-      -i ai_privacy_guard
+      -i ai_privacy_guard,ai_privacy_guard_ner
       --test-enable
-      --test-tags /ai_privacy_guard
+      --test-tags /ai_privacy_guard,/ai_privacy_guard_ner
       --stop-after-init
       --log-level=test

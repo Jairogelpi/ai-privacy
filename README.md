@@ -26,3 +26,7 @@ Then open `http://localhost:8069` and sign in with `admin` / `admin`.
 docker compose -f docker-compose.test.yml run --rm odoo
 docker compose -f docker-compose.test.yml down -v
 ```
+
+## AI entity recognition (optional)
+
+`ai_privacy_guard_ner` adds a self-hosted language model ([GLiNER](https://github.com/urchade/GLiNER)) that finds the personal data rules cannot. See its [README](ai_privacy_guard_ner/README.rst).

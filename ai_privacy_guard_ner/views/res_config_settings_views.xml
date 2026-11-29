@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.form.ai.privacy.ner</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="ai_privacy_guard.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <block name="ai_privacy_retention" position="after">
+                <block title="Entity Recognition" name="ai_privacy_ner">
+                    <setting
+                        id="ai_privacy_ner_service"
+                        help="It receives the original texts: host it yourself. Leave empty to only use rules"
+                    >
+                        <field
+                            name="ai_privacy_ner_url"
+                            placeholder="e.g. http://ner:8000"
+                        />
+                        <div class="mt8" invisible="not ai_privacy_ner_url">
+                            <label for="ai_privacy_ner_language" class="me-2"/>
+                            <field name="ai_privacy_ner_language" class="oe_inline"/>
+                        </div>
+                        <div invisible="not ai_privacy_ner_url">
+                            <label for="ai_privacy_ner_min_score" class="me-2"/>
+                            <field name="ai_privacy_ner_min_score" class="oe_inline"/>
+                        </div>
+                        <div invisible="not ai_privacy_ner_url">
+                            <label for="ai_privacy_ner_timeout" class="me-2"/>
+                            <field name="ai_privacy_ner_timeout" class="oe_inline"/> seconds
+                        </div>
+                    </setting>
+                    <setting
+                        id="ai_privacy_ner_failure"
+                        help="What to do when texts cannot be analyzed"
+                        invisible="not ai_privacy_ner_url"
+                    >
+                        <field name="ai_privacy_ner_failure" widget="radio"/>
+                    </setting>
+                </block>
+            </block>
+        </field>
+    </record>
+</odoo>

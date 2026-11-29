@@ -389,18 +389,28 @@ class AiPrivacyEngine(models.AbstractModel):
     def _detect_entities(self, text):
         """Yield the ``(start, end, kind)`` of unregistered personal data.
 
-        To be extended to plug in a named entity recognition model. The kind is
-        the prefix of the tokens: capital letters, digits and underscores.
+        The kind is the prefix of the tokens: capital letters, digits and
+        underscores.
         """
         yield from detect_identifiers(text)
         yield from detect_names(text)
+
+    @api.model
+    def _detect_entities_batch(self, texts):
+        """Return the list of entities of each text, in the same order.
+
+        To be extended to plug in a model that is slow to call for each text.
+        """
+        return [list(self._detect_entities(text)) for text in texts]
 
     @api.model
     def _scrub_texts(self, run):
         run.add_session_context()
         self._register_mentioned_partners(run)
         self._register_terms(run)
-        run.scrub(self._detect_entities)
+        texts = run.extended_texts()
+        entities = dict(zip(texts, self._detect_entities_batch(texts), strict=True))
+        run.scrub(lambda text: entities.get(text, ()))
 
     # ------------------------------------------------------------------
     # Record sanitization

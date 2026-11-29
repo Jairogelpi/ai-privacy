@@ -98,6 +98,17 @@ class SanitizeRun:
         ]
         self.settings = TextSettings()
 
+    def extended_texts(self):
+        """Return the texts, without repetitions, where entities are detected."""
+        texts = [(slot[key], settings) for slot, key, settings in self.text_slots]
+        for mapping, settings in self.key_slots:
+            texts += [(key, settings) for key in mapping]
+        return list(
+            dict.fromkeys(
+                text for text, settings in texts if settings.scan and settings.extended
+            )
+        )
+
     def scrub(self, detect):
         scrubber = TextScrubber(self.vault, REDACTED, detect)
         for container, key, settings in self.text_slots:
