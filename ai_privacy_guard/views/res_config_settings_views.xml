@@ -24,15 +24,21 @@
                     <block title="Retention" name="ai_privacy_retention">
                         <setting
                             id="ai_privacy_session_ttl"
+                            string="Session Duration"
                             help="Time without use after which replies can no longer be restored"
                         >
-                            <field name="ai_privacy_session_ttl_minutes" class="oe_inline"/> minutes
+                            <div>
+                                <field name="ai_privacy_session_ttl_minutes" class="oe_inline"/> minutes
+                            </div>
                         </setting>
                         <setting
                             id="ai_privacy_audit_retention"
+                            string="Audit Retention"
                             help="Time after which audit entries are deleted"
                         >
-                            <field name="ai_privacy_audit_retention_days" class="oe_inline"/> days
+                            <div>
+                                <field name="ai_privacy_audit_retention_days" class="oe_inline"/> days
+                            </div>
                         </setting>
                     </block>
                 </app>

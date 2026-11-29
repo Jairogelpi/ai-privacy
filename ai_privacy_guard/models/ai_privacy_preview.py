@@ -117,7 +117,8 @@ class AiPrivacyEngine(models.AbstractModel):
             return self._join_preview_items(items, len(value))
         if isinstance(value, dict):
             return json.dumps(value, ensure_ascii=False)
-        return str(value)
+        # Nothing but spaces, e.g. an address without data, looks empty.
+        return str(value).strip()
 
     @api.model
     def _join_preview_items(self, items, total):

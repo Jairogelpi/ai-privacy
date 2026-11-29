@@ -56,7 +56,7 @@
                         type="object"
                         string="Test AI Privacy"
                         class="btn-primary"
-                        invisible="not id"
+                        invisible="not id or not active"
                     />
                 </header>
                 <sheet>

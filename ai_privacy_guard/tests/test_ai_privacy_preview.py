@@ -109,6 +109,10 @@ class TestAiPrivacyPreview(TransactionCase):
         models_list = self.Engine.get_preview_models()
         self.assertIn("res.partner", {item["model"] for item in models_list})
 
+    def test_preview_blank_is_empty(self):
+        for value in (" ", "\n\n  \n", "\N{NO-BREAK SPACE}"):
+            self.assertEqual(self.Engine._format_preview_value(value), "")
+
     def test_policy_action_open_preview(self):
         action = self.policy.action_open_preview()
         self.assertEqual(action["type"], "ir.actions.client")

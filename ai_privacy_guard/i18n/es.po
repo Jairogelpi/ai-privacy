@@ -139,6 +139,11 @@ msgid "Action Count"
 msgstr "Número de acciones"
 
 #. module: ai_privacy_guard
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard.ai_privacy_audit_view_list
+msgid "Actions"
+msgstr "Acciones"
+
+#. module: ai_privacy_guard
 #: model:ir.model.fields,field_description:ai_privacy_guard.field_ai_privacy_policy__active
 #: model:ir.model.fields,field_description:ai_privacy_guard.field_ai_privacy_term__active
 msgid "Active"
@@ -194,6 +199,7 @@ msgstr "Auditoría"
 
 #. module: ai_privacy_guard
 #: model:ir.model.fields,field_description:ai_privacy_guard.field_res_config_settings__ai_privacy_audit_retention_days
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard.res_config_settings_view_form
 msgid "Audit Retention"
 msgstr "Conservación de la auditoría"
 
@@ -647,6 +653,11 @@ msgid "Record not found."
 msgstr "No se ha encontrado el registro."
 
 #. module: ai_privacy_guard
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard.ai_privacy_audit_view_list
+msgid "Records"
+msgstr "Registros"
+
+#. module: ai_privacy_guard
 #. odoo-python
 #: code:addons/ai_privacy_guard/models/ai_privacy_engine.py:0
 msgid "Records of model %s cannot be sent without an AI privacy policy."
@@ -781,6 +792,7 @@ msgstr "Términos sensibles"
 
 #. module: ai_privacy_guard
 #: model:ir.model.fields,field_description:ai_privacy_guard.field_res_config_settings__ai_privacy_session_ttl_minutes
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard.res_config_settings_view_form
 msgid "Session Duration"
 msgstr "Duración de la sesión"
 
