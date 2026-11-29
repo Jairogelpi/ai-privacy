@@ -1,0 +1,37 @@
+.o_ai_privacy_preview {
+    .o_aipg_model_select {
+        min-width: 220px;
+    }
+
+    .o_aipg_record_picker {
+        min-width: 280px;
+    }
+
+    .o_aipg_split {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+
+        @media (max-width: 991.98px) {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .o_aipg_val {
+        word-break: break-word;
+    }
+
+    .o_aipg_blocked {
+        text-decoration: line-through;
+        opacity: 0.6;
+    }
+
+    .o_aipg_json {
+        font-family: var(--bs-font-monospace);
+        font-size: 0.85rem;
+        max-height: 360px;
+        overflow: auto;
+        background-color: var(--bs-light, #f8f9fa);
+        border: 1px solid var(--bs-border-color, #dee2e6);
+    }
+}

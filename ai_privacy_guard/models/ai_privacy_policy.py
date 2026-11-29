@@ -13,7 +13,6 @@ class AiPrivacyPolicy(models.Model):
     name = fields.Char(required=True)
     model_id = fields.Many2one(
         "ir.model",
-        string="Model",
         required=True,
         ondelete="cascade",
         domain=[("transient", "=", False)],
@@ -27,7 +26,6 @@ class AiPrivacyPolicy(models.Model):
     )
     company_id = fields.Many2one(
         "res.company",
-        string="Company",
         index=True,
         help="Leave empty to apply this policy across all companies.",
     )
@@ -43,12 +41,17 @@ class AiPrivacyPolicy(models.Model):
     apply_on_free_text = fields.Boolean(
         string="Scan Free Text",
         default=True,
-        help="Replace known sensitive values found inside unmasked text or HTML fields.",
+        help="Replace known sensitive values found inside unmasked text "
+        "or HTML fields.",
+    )
+    extended_detection = fields.Boolean(
+        default=True,
+        help="Also replace partial names, typos, common nicknames, and what looks "
+        "like personal data of people who are not registered.",
     )
     rule_ids = fields.One2many(
         "ai.privacy.rule",
         "policy_id",
-        string="Rules",
     )
     rule_count = fields.Integer(compute="_compute_rule_count")
 
@@ -62,14 +65,15 @@ class AiPrivacyPolicy(models.Model):
         for policy in self.filtered("active"):
             domain = [
                 ("id", "!=", policy.id),
-                ("active", "=", True),
                 ("model_id", "=", policy.model_id.id),
                 ("company_id", "=", policy.company_id.id or False),
             ]
-            if self.search_count(domain):
+            # The conflict may be with a policy the user cannot see.
+            if self.sudo().search_count(domain, limit=1):
                 raise ValidationError(
                     self.env._(
-                        "Only one active AI privacy policy is allowed per model and company."
+                        "Only one active AI privacy policy is allowed per model "
+                        "and company."
                     )
                 )
 
@@ -86,3 +90,12 @@ class AiPrivacyPolicy(models.Model):
                         policy.model_id.display_name,
                     )
                 )
+
+    def action_open_preview(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.client",
+            "tag": "ai_privacy_guard.privacy_preview",
+            "name": self.env._("AI Privacy Live Preview"),
+            "context": {"default_model": self.model},
+        }

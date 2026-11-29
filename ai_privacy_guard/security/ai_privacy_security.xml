@@ -1,8 +1,8 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <odoo>
     <record id="module_category_ai_privacy" model="ir.module.category">
         <field name="name">AI Privacy</field>
-        <field name="sequence">100</field>
+        <field name="sequence" eval="100"/>
     </record>
 
     <record id="res_groups_privilege_ai_privacy" model="res.groups.privilege">
@@ -22,6 +22,22 @@
     <record id="ai_privacy_policy_company_rule" model="ir.rule">
         <field name="name">AI Privacy Policy: multi-company</field>
         <field name="model_id" ref="model_ai_privacy_policy"/>
+        <field
+            name="domain_force"
+        >['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="ai_privacy_rule_company_rule" model="ir.rule">
+        <field name="name">AI Privacy Rule: multi-company</field>
+        <field name="model_id" ref="model_ai_privacy_rule"/>
+        <field
+            name="domain_force"
+        >['|', ('policy_id.company_id', '=', False), ('policy_id.company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="ai_privacy_term_company_rule" model="ir.rule">
+        <field name="name">AI Privacy Term: multi-company</field>
+        <field name="model_id" ref="model_ai_privacy_term"/>
         <field
             name="domain_force"
         >['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>

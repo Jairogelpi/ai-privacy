@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="action_ai_privacy_preview" model="ir.actions.client">
+        <field name="name">Live Preview</field>
+        <field name="tag">ai_privacy_guard.privacy_preview</field>
+    </record>
+</odoo>

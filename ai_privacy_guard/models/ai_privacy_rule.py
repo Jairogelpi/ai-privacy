@@ -6,8 +6,8 @@ import re
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 
-NUMERIC_FIELD_TYPES = ("integer", "float", "monetary")
-GENERALIZABLE_FIELD_TYPES = ("integer", "float", "monetary", "date", "datetime")
+from ..tools.field_types import DATE_TYPES, NUMERIC_TYPES, RELATIONAL_TYPES
+
 TOKEN_PREFIX_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 
 
@@ -18,7 +18,6 @@ class AiPrivacyRule(models.Model):
 
     policy_id = fields.Many2one(
         "ai.privacy.policy",
-        string="Policy",
         required=True,
         ondelete="cascade",
     )
@@ -29,7 +28,6 @@ class AiPrivacyRule(models.Model):
     )
     field_id = fields.Many2one(
         "ir.model.fields",
-        string="Field",
         required=True,
         ondelete="cascade",
     )
@@ -45,6 +43,7 @@ class AiPrivacyRule(models.Model):
     action = fields.Selection(
         selection=[
             ("allow", "Allow"),
+            ("allow_label", "Allow ignoring the related policy"),
             ("block", "Block"),
             ("redact", "Redact"),
             ("pseudonymize", "Pseudonymize"),
@@ -87,9 +86,9 @@ class AiPrivacyRule(models.Model):
             if rule.field_id.model_id != rule.policy_id.model_id:
                 raise ValidationError(
                     self.env._(
-                        "Field '%s' does not belong to model '%s'.",
-                        rule.field_id.name,
-                        rule.policy_id.model_id.model,
+                        "Field '%(field)s' does not belong to model '%(model)s'.",
+                        field=rule.field_id.name,
+                        model=rule.policy_id.model_id.model,
                     )
                 )
 
@@ -97,26 +96,39 @@ class AiPrivacyRule(models.Model):
     def _check_action_compatibility(self):
         for rule in self:
             ttype = rule.field_id.ttype
-            if rule.action == "scale" and ttype not in NUMERIC_FIELD_TYPES:
+            if rule.action == "allow_label" and ttype not in RELATIONAL_TYPES:
                 raise ValidationError(
                     self.env._(
-                        "Action 'Scale' is only supported on integer, float, or monetary fields."
+                        "Action 'Allow ignoring the related policy' is only supported "
+                        "on relational fields."
                     )
                 )
-            if rule.action == "generalize" and ttype not in GENERALIZABLE_FIELD_TYPES:
+            if rule.action == "scale" and ttype not in NUMERIC_TYPES:
                 raise ValidationError(
                     self.env._(
-                        "Action 'Generalize' is only supported on numeric, date, or datetime fields."
+                        "Action 'Scale' is only supported on integer, float, or "
+                        "monetary fields."
                     )
                 )
-            if rule.action == "pseudonymize":
-                if not rule.token_prefix or not TOKEN_PREFIX_RE.match(rule.token_prefix):
-                    raise ValidationError(
-                        self.env._(
-                            "Token prefix must start with an uppercase letter and contain only A-Z, 0-9, and '_'."
-                        )
+            if rule.action == "generalize" and ttype not in NUMERIC_TYPES | DATE_TYPES:
+                raise ValidationError(
+                    self.env._(
+                        "Action 'Generalize' is only supported on numeric, date, or "
+                        "datetime fields."
                     )
+                )
+            if rule.action == "pseudonymize" and not TOKEN_PREFIX_RE.match(
+                rule.token_prefix or ""
+            ):
+                raise ValidationError(
+                    self.env._(
+                        "Token prefix must start with an uppercase letter and "
+                        "contain only A-Z, 0-9, and '_'."
+                    )
+                )
             if rule.action == "generalize" and rule.bucket_size <= 0:
                 raise ValidationError(
-                    self.env._("Bucket size must be strictly positive for 'Generalize'.")
+                    self.env._(
+                        "Bucket size must be strictly positive for 'Generalize'."
+                    )
                 )

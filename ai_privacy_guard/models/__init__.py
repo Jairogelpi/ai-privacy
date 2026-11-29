@@ -3,6 +3,8 @@
 
 from . import ai_privacy_policy
 from . import ai_privacy_rule
+from . import ai_privacy_term
 from . import ai_privacy_session
 from . import ai_privacy_audit
 from . import ai_privacy_engine
+from . import ai_privacy_preview

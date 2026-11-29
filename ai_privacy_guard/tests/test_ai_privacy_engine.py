@@ -13,6 +13,9 @@ class TestAiPrivacyEngine(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.env["ir.config_parameter"].sudo().set_param(
+            "ai_privacy_guard.models_without_policy", "scrub"
+        )
         cls.Policy = cls.env["ai.privacy.policy"]
         cls.Rule = cls.env["ai.privacy.rule"]
         cls.Engine = cls.env["ai.privacy.engine"]
@@ -45,15 +48,9 @@ class TestAiPrivacyEngine(TransactionCase):
                             "token_prefix": "PARTNER",
                         }
                     ),
-                    Command.create(
-                        {"field_id": cls.f_vat.id, "action": "redact"}
-                    ),
-                    Command.create(
-                        {"field_id": cls.f_email.id, "action": "block"}
-                    ),
-                    Command.create(
-                        {"field_id": cls.f_lat.id, "action": "scale"}
-                    ),
+                    Command.create({"field_id": cls.f_vat.id, "action": "redact"}),
+                    Command.create({"field_id": cls.f_email.id, "action": "block"}),
+                    Command.create({"field_id": cls.f_lat.id, "action": "scale"}),
                 ],
             }
         )
@@ -146,7 +143,9 @@ class TestAiPrivacyEngine(TransactionCase):
             field_names=["name", "email", "partner_id", "login"],
             session_key=res_partners["session_key"],
         )
-        blob = json.dumps([res_partners["records"], res_user["records"]], ensure_ascii=False)
+        blob = json.dumps(
+            [res_partners["records"], res_user["records"]], ensure_ascii=False
+        )
         for secret in (
             "Acme Secreta SL",
             "ESB12345678",
@@ -165,10 +164,11 @@ class TestAiPrivacyEngine(TransactionCase):
             field_names=["name", "parent_id", "child_ids"],
         )
         company_row, child_row = res["records"]
+        self.assertEqual(child_row["name"], "[PARTNER_02]")
         self.assertEqual(child_row["parent_id"]["display_name"], "[PARTNER_01]")
         self.assertEqual(
             company_row["child_ids"][0]["display_name"],
-            "[PARTNER_02]",
+            "[PARTNER_02_B]",
         )
 
     def test_scale_preserves_ratio(self):
@@ -183,9 +183,7 @@ class TestAiPrivacyEngine(TransactionCase):
         self.assertAlmostEqual(v2 / v1, 2.5, places=1)
 
     def test_generalize_numeric_and_datetime(self):
-        lat_rule = self.policy.rule_ids.filtered(
-            lambda r: r.field_id == self.f_lat
-        )
+        lat_rule = self.policy.rule_ids.filtered(lambda r: r.field_id == self.f_lat)
         lat_rule.write({"action": "generalize", "bucket_size": 10.0})
         date_rule = self.Rule.create(
             {
@@ -201,9 +199,7 @@ class TestAiPrivacyEngine(TransactionCase):
             )
             self.assertEqual(res["records"][0]["partner_latitude"], "10-20")
             self.assertEqual(res["records"][1]["partner_latitude"], "20-30")
-            self.assertRegex(
-                res["records"][0]["create_date"], r"^\d{4}-\d{2}$"
-            )
+            self.assertRegex(res["records"][0]["create_date"], r"^\d{4}-\d{2}$")
         finally:
             lat_rule.write({"action": "scale", "bucket_size": 1000.0})
             date_rule.unlink()
@@ -289,7 +285,7 @@ class TestAiPrivacyEngine(TransactionCase):
             field_names=["name"],
         )
         session = self.Session.sudo().search(
-            [("key", "=", res["session_key"])],
+            [("key_digest", "=", self.Session._hash_key(res["session_key"]))],
             limit=1,
         )
         self.assertTrue(session)
@@ -336,9 +332,7 @@ class TestAiPrivacyEngine(TransactionCase):
                 "model_id": self.partner_model.id,
                 "company_id": company_2.id,
                 "rule_ids": [
-                    Command.create(
-                        {"field_id": self.f_name.id, "action": "redact"}
-                    )
+                    Command.create({"field_id": self.f_name.id, "action": "redact"})
                 ],
             }
         )

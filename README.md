@@ -6,6 +6,20 @@ Odoo 19 (Community) addon following OCA conventions to block, redact, scale, gen
 
 See [ai_privacy_guard/readme/DESCRIPTION.md](ai_privacy_guard/readme/DESCRIPTION.md) for full module documentation.
 
+## Live Preview
+
+Open **AI Privacy → Live Preview** (or click **Test AI Privacy** on any policy form) to compare raw Odoo record fields side by side with the sanitized JSON payload and simulate response restoration in real time.
+
+<!-- ![Live Preview](docs/live_preview.gif) -->
+
+## Running the Interactive Demo
+
+```bash
+docker compose -f docker-compose.dev.yml up
+```
+
+Then open `http://localhost:8069` and sign in with `admin` / `admin`.
+
 ## Running Tests with Docker
 
 ```bash

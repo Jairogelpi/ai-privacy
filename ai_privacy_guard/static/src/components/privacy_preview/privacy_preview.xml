@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <t t-name="ai_privacy_guard.PrivacyPreview">
+        <div class="o_ai_privacy_preview h-100 overflow-auto p-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <div>
+                    <h2 class="mb-1">AI Privacy Live Preview</h2>
+                    <p class="text-muted mb-0">
+                        Inspect real Odoo fields versus the exact sanitized JSON payload sent to an AI provider.
+                    </p>
+                </div>
+                <span t-if="state.loading" class="text-muted">
+                    <i class="fa fa-spinner fa-spin me-1"/>Sanitizing record...
+                </span>
+            </div>
+
+            <div t-if="!state.models.length" class="alert alert-warning" role="alert">
+                No active AI privacy policies found for the current company. Create or activate a policy first.
+            </div>
+
+            <t t-else="">
+                <div class="card mb-3">
+                    <div class="card-body d-flex flex-wrap align-items-center gap-3">
+                        <div class="d-flex align-items-center gap-2">
+                            <label class="form-label mb-0 fw-semibold" for="aipg_model_select">Model</label>
+                            <select
+                                id="aipg_model_select"
+                                class="form-select o_aipg_model_select"
+                                t-on-change="onModelChange"
+                            >
+                                <t t-foreach="state.models" t-as="m" t-key="m.model">
+                                    <option
+                                        t-att-value="m.model"
+                                        t-att-selected="state.model === m.model"
+                                        t-out="m.name"
+                                    />
+                                </t>
+                            </select>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-2 flex-grow-1 o_aipg_record_picker">
+                            <span class="form-label mb-0 fw-semibold">Record</span>
+                            <div class="flex-grow-1">
+                                <RecordSelector
+                                    t-if="state.model"
+                                    t-key="state.model"
+                                    resModel="state.model"
+                                    resId="state.resId"
+                                    update.bind="onRecordSelected"
+                                    placeholder.translate="Select a record to preview..."
+                                />
+                            </div>
+                        </div>
+
+                        <div class="form-check mb-0">
+                            <input
+                                id="aipg_only_affected"
+                                class="form-check-input"
+                                type="checkbox"
+                                t-model="state.onlyAffected"
+                            />
+                            <label class="form-check-label" for="aipg_only_affected">
+                                Only affected fields
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div t-if="!state.resId" class="alert alert-info" role="status">
+                    Select any record above to inspect the live before/after sanitization split view.
+                </div>
+
+                <t t-if="state.data">
+                    <div t-if="actionCounters.length" class="d-flex flex-wrap gap-2 mb-3">
+                        <t t-foreach="actionCounters" t-as="counter" t-key="counter.action">
+                            <span t-att-class="'badge rounded-pill fs-6 ' + counter.cls">
+                                <t t-out="counter.label"/>: <t t-out="counter.count"/>
+                            </span>
+                        </t>
+                    </div>
+
+                    <div class="o_aipg_split mb-3">
+                        <div class="card">
+                            <div class="card-header fw-semibold">
+                                Odoo (real data) — <t t-out="state.data.record_name"/>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-striped mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Field</th>
+                                            <th>Real Value</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr t-foreach="visibleFields" t-as="f" t-key="f.name">
+                                            <td class="text-nowrap">
+                                                <div class="fw-semibold" t-out="f.label"/>
+                                                <small class="text-muted" t-out="f.name"/>
+                                            </td>
+                                            <td class="o_aipg_val">
+                                                <t t-if="f.raw !== ''" t-out="f.raw"/>
+                                                <span t-else="" class="text-muted fst-italic">empty</span>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header fw-semibold">
+                                Payload sent to the AI
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-striped mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Field</th>
+                                            <th>Outbound Value</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr t-foreach="visibleFields" t-as="f" t-key="f.name">
+                                            <td class="text-nowrap">
+                                                <div class="fw-semibold" t-out="f.label"/>
+                                                <span
+                                                    t-if="f.action"
+                                                    t-att-class="'badge ' + actionMeta(f.action).cls"
+                                                    t-out="actionMeta(f.action).label"
+                                                />
+                                            </td>
+                                            <td class="o_aipg_val">
+                                                <span
+                                                    t-if="!f.present"
+                                                    class="o_aipg_blocked text-muted fst-italic"
+                                                >
+                                                    not sent
+                                                </span>
+                                                <t t-elif="f.sanitized !== ''" t-out="f.sanitized"/>
+                                                <span t-else="" class="text-muted fst-italic">empty</span>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="card-body border-top">
+                                <div class="small fw-semibold text-muted mb-1">Exact JSON payload</div>
+                                <pre class="o_aipg_json p-2 rounded mb-0"><t t-out="payloadJson"/></pre>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header fw-semibold">
+                            Inbound Response Restoration Simulator
+                        </div>
+                        <div class="card-body">
+                            <label class="form-label" for="aipg_reply_box">
+                                Simulated LLM reply (tokens are restored only if you still have read access)
+                            </label>
+                            <textarea
+                                id="aipg_reply_box"
+                                class="form-control mb-2"
+                                rows="2"
+                                t-model="state.reply"
+                            />
+                            <button
+                                type="button"
+                                class="btn btn-primary"
+                                t-on-click="onRestore"
+                            >
+                                Restore response
+                            </button>
+                            <div
+                                t-if="state.restored !== false"
+                                class="alert alert-success mt-3 mb-0 o_aipg_restored_box"
+                            >
+                                <div class="small fw-semibold mb-1">Restored output for Odoo user</div>
+                                <div t-out="state.restored"/>
+                            </div>
+                        </div>
+                    </div>
+                </t>
+            </t>
+        </div>
+    </t>
+</templates>

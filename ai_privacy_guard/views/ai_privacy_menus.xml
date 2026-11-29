@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <odoo>
     <menuitem
         id="menu_ai_privacy_root"
@@ -8,11 +8,27 @@
     />
 
     <menuitem
+        id="menu_ai_privacy_preview"
+        name="Live Preview"
+        parent="menu_ai_privacy_root"
+        action="action_ai_privacy_preview"
+        sequence="5"
+    />
+
+    <menuitem
         id="menu_ai_privacy_policy"
         name="Policies"
         parent="menu_ai_privacy_root"
         action="action_ai_privacy_policy"
         sequence="10"
+    />
+
+    <menuitem
+        id="menu_ai_privacy_term"
+        name="Sensitive Terms"
+        parent="menu_ai_privacy_root"
+        action="action_ai_privacy_term"
+        sequence="15"
     />
 
     <menuitem

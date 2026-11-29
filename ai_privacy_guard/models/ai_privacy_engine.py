@@ -1,22 +1,34 @@
 # Copyright 2026 jairogelpi
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl-3.0).
 
-import math
-import re
-import secrets
+from collections.abc import Mapping
 
-from odoo import api, fields, models
-from odoo.exceptions import UserError
-from odoo.tools import html2plaintext
+from odoo import api, models
+from odoo.exceptions import AccessError, UserError
 
-REDACTED = "[REDACTED]"
-OUTBOUND_TOKEN_RE = re.compile(r"\[([A-Z][A-Z0-9_]*_\d+)\]")
+from ..tools.entities import detect_identifiers, detect_names, name_candidates
+from ..tools.field_types import (
+    DATE_TYPES,
+    NUMERIC_TYPES,
+    RELATIONAL_TYPES,
+    TEXT_TYPES,
+)
+from ..tools.sanitize_run import REDACTED, SanitizeRun
+from ..tools.text_scrubber import TextSettings
+from ..tools.token_vault import TokenVault
+from ..tools.values import bucket_label, convert_scalar, is_empty
+
 MAGIC_LOG_FIELDS = frozenset({"create_uid", "write_uid", "create_date", "write_date"})
-NUMERIC_TYPES = frozenset({"integer", "float", "monetary"})
-TEXT_TYPES = frozenset({"char", "text", "html"})
-RELATIONAL_TYPES = frozenset({"many2one", "one2many", "many2many"})
-MAX_RELATED_DEPTH = 5
-MIN_FREE_TEXT_LEN = 3
+TECHNICAL_PREFIXES = ("message_", "activity_")
+# Models made of credentials, which no policy can make safe to send.
+FORBIDDEN_MODELS = frozenset(
+    {
+        "ai.privacy.session",
+        "ir.config_parameter",
+        "ir.mail_server",
+        "res.users.apikeys",
+    }
+)
 
 
 class AiPrivacyEngine(models.AbstractModel):
@@ -39,9 +51,8 @@ class AiPrivacyEngine(models.AbstractModel):
         """RPC-friendly entry point that browses records and sanitizes them."""
         if model_name not in self.env:
             raise UserError(self.env._("Unknown model: %s", model_name))
-        records = self.env[model_name].browse(res_ids)
         return self.sanitize_records(
-            records,
+            self.env[model_name].browse(res_ids),
             field_names=field_names,
             session_key=session_key,
             context_source=context_source,
@@ -57,561 +68,421 @@ class AiPrivacyEngine(models.AbstractModel):
     ):
         """Sanitize an Odoo recordset according to active privacy policies.
 
-        Returns a dict with ``session_key``, ``model``, ``records`` and ``masked``.
+        Return a dict with ``session_key``, ``model``, ``records`` and ``masked``.
         """
         records = records.with_env(self.env)
         records.check_access("read")
-        model_name = records._name
-        session_model = self.env["ai.privacy.session"]
-
-        if session_key:
-            session_data = session_model._read_session(session_key)
-        else:
-            session_data = {
-                "tokens": {},
-                "index": {},
-                "counters": {},
-                "scale_factor": secrets.SystemRandom().uniform(0.5, 2.0),
-            }
-
-        policy_cache = {}
-        rule_cache = {}
-        resolved_fields = self._select_fields(
-            records, field_names, policy_cache, rule_cache
-        )
-        root_policy = self._get_active_policy(model_name, policy_cache)
-
-        in_call_redacted = set()
-        sanitized_rows = []
-        fields_masked = {}
-        action_count = 0
-        # Keep track of text-bearing keys per row for the second-pass free-text scan.
-        unmasked_text_slots = []
-
+        sessions = self.env["ai.privacy.session"]
+        data = sessions._read_session(session_key) if session_key else None
+        run = SanitizeRun(self.env, TokenVault(data))
+        self._check_sendable(records, run)
+        names = self._select_fields(records, field_names)
+        rows = []
         for record in records:
-            row = {"id": record.id}
-            for fname in resolved_fields:
-                if fname == "id":
-                    continue
-                field = records._fields[fname]
-                rule = self._resolve_rule(
-                    model_name, fname, policy_cache, rule_cache
-                )
-
-                if rule and rule["action"] == "block":
-                    self._collect_blocked_value(
-                        record, fname, field, in_call_redacted
-                    )
-                    fields_masked[fname] = "block"
-                    action_count += 1
-                    continue
-
-                if field.type in RELATIONAL_TYPES:
-                    value, rel_action = self._sanitize_relational(
-                        record,
-                        fname,
-                        field,
-                        rule,
-                        session_data,
-                        policy_cache,
-                        rule_cache,
-                        in_call_redacted,
-                    )
-                    row[fname] = value
-                    if rel_action:
-                        fields_masked[fname] = rel_action
-                        action_count += 1
-                    continue
-
-                if rule and rule["action"] != "allow":
-                    val, applied = self._apply_scalar_rule(
-                        record,
-                        fname,
-                        field,
-                        rule,
-                        session_data,
-                        in_call_redacted,
-                    )
-                    row[fname] = val
-                    if applied:
-                        fields_masked[fname] = rule["action"]
-                        action_count += 1
-                else:
-                    raw_val = self._convert_scalar(record[fname], field)
-                    row[fname] = raw_val
-                    if field.type in TEXT_TYPES and isinstance(raw_val, str) and raw_val:
-                        unmasked_text_slots.append((row, fname))
-
-            sanitized_rows.append(row)
-
-        # Second pass: always neutralize outbound injected tokens in unmasked text,
-        # and optionally scrub known sensitive values when apply_on_free_text is enabled.
-        apply_free_text = bool(root_policy and root_policy["apply_on_free_text"])
-        replacements = (
-            self._build_free_text_replacements(session_data, in_call_redacted)
-            if apply_free_text
-            else []
-        )
-        for row, fname in unmasked_text_slots:
-            row[fname] = self._scrub_text(row[fname], replacements)
+            run.start_record(record)
+            if run.settings.scan:
+                self._register_known_values(record, run)
+                for linked in self._linked_records(record, run):
+                    self._register_known_values(linked, run)
+            rows.append(self._sanitize_record(record, names, run))
+        # Only now is every sensitive value of the batch known.
+        self._scrub_texts(run)
 
         if session_key:
-            session_model._write_session(session_key, session_data)
+            sessions._write_session(session_key, run.vault.to_dict())
         else:
-            session_key = session_model._create_session(session_data)
+            session_key = sessions._create_session(run.vault.to_dict())
 
         self.env["ai.privacy.audit"]._log_event(
             operation="sanitize",
-            model_name=model_name,
+            model_name=records._name,
             res_count=len(records),
-            fields_masked=fields_masked,
-            action_count=action_count,
+            fields_masked=run.masked,
+            action_count=run.action_count,
             context_source=context_source,
             session_key=session_key,
         )
-
         return {
             "session_key": session_key,
-            "model": model_name,
-            "records": sanitized_rows,
-            "masked": fields_masked,
+            "model": records._name,
+            "records": rows,
+            "masked": run.masked,
         }
 
     @api.model
-    def sanitize_text(self, text, session_key):
-        """Scrub outbound text using known pseudonymized values in the session."""
-        session_data = self.env["ai.privacy.session"]._read_session(session_key)
+    def sanitize_text(self, text, session_key, context_source="api"):
+        """Scrub outbound text using the sensitive values of the session."""
+        sessions = self.env["ai.privacy.session"]
+        data = sessions._read_session(session_key)
         if not text or not isinstance(text, str):
             return text
-        replacements = self._build_free_text_replacements(session_data, set())
-        return self._scrub_text(text, replacements)
+        run = SanitizeRun(self.env, TokenVault(data))
+        result = {}
+        run.put_text(result, "text", text, TextSettings(extended=True))
+        self._scrub_texts(run)
+        sessions._write_session(session_key, run.vault.to_dict())
+        self.env["ai.privacy.audit"]._log_event(
+            operation="sanitize",
+            model_name=False,
+            res_count=0,
+            fields_masked={},
+            action_count=run.action_count,
+            context_source=context_source,
+            session_key=session_key,
+        )
+        return result["text"]
 
     @api.model
     def restore_response(self, text, session_key, context_source="api"):
         """Restore reversible session tokens in LLM output when access allows it."""
-        session_data = self.env["ai.privacy.session"]._read_session(session_key)
+        data = self.env["ai.privacy.session"]._read_session(session_key)
         if not text or not isinstance(text, str):
             return text
-
-        tokens = session_data.get("tokens") or {}
-        if not tokens:
-            return text
-
-        prefixes = sorted(
-            {tok.rsplit("_", 1)[0] for tok in tokens if "_" in tok},
-            key=len,
-            reverse=True,
+        restored_text, restored = TokenVault(data).restore(
+            text, self._user_can_read_any
         )
-        if not prefixes:
-            return text
-
-        pattern = re.compile(
-            r"\[\s*(" + "|".join(re.escape(p) for p in prefixes) + r")[ _-]?0*(\d+)\s*\]",
-            re.IGNORECASE,
-        )
-
-        restored_count = 0
-        models_touched = set()
-        res_ids_touched = set()
-
-        def _replace(match):
-            nonlocal restored_count
-            norm_token = f"{match.group(1).upper()}_{int(match.group(2)):02d}"
-            entry = tokens.get(norm_token)
-            if not entry:
-                return match.group(0)
-            if not self._user_can_read_entry(entry):
-                return match.group(0)
-            restored_count += 1
-            models_touched.add(entry["model"])
-            res_ids_touched.add((entry["model"], entry["res_id"]))
-            return str(entry["value"])
-
-        restored_text = pattern.sub(_replace, text)
-
+        origins = {tuple(source[:2]) for sources in restored for source in sources}
         self.env["ai.privacy.audit"]._log_event(
             operation="restore",
-            model_name=", ".join(sorted(models_touched)) if models_touched else False,
-            res_count=len(res_ids_touched),
+            model_name=", ".join(sorted({model for model, _res_id in origins})),
+            res_count=len(origins),
             fields_masked={},
-            action_count=restored_count,
+            action_count=len(restored),
             context_source=context_source,
             session_key=session_key,
         )
         return restored_text
 
-    @api.model
-    def _cron_gc(self):
-        self.env["ai.privacy.session"]._gc_expired()
-        self.env["ai.privacy.audit"]._gc_old()
-        return True
-
     # ------------------------------------------------------------------
-    # Policy and Rule Resolution
+    # Field selection and access
     # ------------------------------------------------------------------
 
     @api.model
-    def _get_active_policy(self, model_name, policy_cache):
-        if model_name in policy_cache:
-            return policy_cache[model_name]
-
-        policy_obj = self.env["ai.privacy.policy"].sudo()
-        company_id = self.env.company.id
-        policies = policy_obj.search(
-            [
-                ("model", "=", model_name),
-                ("active", "=", True),
-                ("company_id", "in", [company_id, False]),
-            ]
-        )
-        # Prefer company-specific policy over global (company_id=False) policy.
-        selected = policies.filtered(lambda p: p.company_id.id == company_id)[:1]
-        if not selected:
-            selected = policies.filtered(lambda p: not p.company_id)[:1]
-
-        if not selected:
-            policy_cache[model_name] = None
-            return None
-
-        rules_by_field = {}
-        for rule in selected.rule_ids:
-            rules_by_field[rule.field_name] = {
-                "action": rule.action,
-                "prefix": rule.token_prefix or "TOKEN",
-                "bucket_size": rule.bucket_size or 1000.0,
-            }
-
-        policy_data = {
-            "id": selected.id,
-            "mode": selected.mode,
-            "apply_on_free_text": selected.apply_on_free_text,
-            "rules": rules_by_field,
-        }
-        policy_cache[model_name] = policy_data
-        return policy_data
-
-    @api.model
-    def _resolve_rule(
-        self, model_name, fname, policy_cache, rule_cache, depth=0
-    ):
-        cache_key = (model_name, fname)
-        if cache_key in rule_cache:
-            return rule_cache[cache_key]
-
-        policy = self._get_active_policy(model_name, policy_cache)
-        if policy and fname in policy["rules"]:
-            rule = policy["rules"][fname]
-            rule_cache[cache_key] = rule
-            return rule
-
-        if depth < MAX_RELATED_DEPTH and model_name in self.env:
-            field = self.env[model_name]._fields.get(fname)
-            if field and field.related:
-                target = self._walk_related_field(model_name, field.related)
-                if target:
-                    target_model, target_fname = target
-                    related_rule = self._resolve_rule(
-                        target_model,
-                        target_fname,
-                        policy_cache,
-                        rule_cache,
-                        depth=depth + 1,
+    def _check_sendable(self, records, run):
+        if records._name in FORBIDDEN_MODELS:
+            raise AccessError(
+                self.env._("Records of model %s cannot be sent.", records._name)
+            )
+        for record in records:
+            if not run.resolver(record).is_sendable(records._name):
+                raise AccessError(
+                    self.env._(
+                        "Records of model %s cannot be sent without an AI privacy "
+                        "policy.",
+                        records._name,
                     )
-                    if related_rule is not None:
-                        rule_cache[cache_key] = related_rule
-                        return related_rule
-
-        if policy and policy["mode"] == "allowlist":
-            block_rule = {"action": "block", "prefix": None, "bucket_size": 0.0}
-            rule_cache[cache_key] = block_rule
-            return block_rule
-
-        rule_cache[cache_key] = None
-        return None
+                )
 
     @api.model
-    def _walk_related_field(self, model_name, related_path):
-        parts = related_path.split(".")
-        cur_model = model_name
-        for seg in parts[:-1]:
-            if cur_model not in self.env:
-                return None
-            rel_field = self.env[cur_model]._fields.get(seg)
-            if not rel_field or not rel_field.comodel_name:
-                return None
-            cur_model = rel_field.comodel_name
-        if cur_model not in self.env:
-            return None
-        last_fname = parts[-1]
-        if last_fname not in self.env[cur_model]._fields:
-            return None
-        return (cur_model, last_fname)
+    def _can_read_field(self, records, field):
+        # On purpose not bypassed in superuser mode: what leaves the database
+        # depends on the groups of the user on whose behalf it is sent.
+        if field.groups and not self.env.user.has_groups(field.groups):
+            return False
+        return records.sudo(False)._has_field_access(field, "read")
 
     @api.model
-    def _select_fields(self, records, field_names, policy_cache, rule_cache):
-        model_fields = records._fields
+    def _select_fields(self, records, field_names):
         if field_names is None:
-            candidates = list(model_fields.keys())
+            candidates = [
+                name
+                for name in records._fields
+                if name not in MAGIC_LOG_FIELDS
+                and not name.startswith(TECHNICAL_PREFIXES)
+            ]
         else:
-            candidates = [f for f in field_names if f in model_fields]
+            candidates = [name for name in field_names if name in records._fields]
+        return [
+            name
+            for name in candidates
+            if name != "id" and self._can_read_field(records, records._fields[name])
+        ]
 
-        selected = []
-        for fname in candidates:
-            field = model_fields[fname]
-            if field.groups and not self.env.user.has_groups(field.groups):
+    @api.model
+    def _user_can_read_any(self, sources):
+        """Return whether the user can read any of the sources of a value.
+
+        Values without source were typed by the owner of the session.
+        """
+        return not sources or any(self._user_can_read(*source) for source in sources)
+
+    @api.model
+    def _user_can_read(self, model_name, res_id, field_name):
+        if model_name not in self.env:
+            return False
+        record = self.env[model_name].browse(res_id).exists()
+        if not record or not record.has_access("read"):
+            return False
+        if field_name is None:
+            return True
+        field = record._fields.get(field_name)
+        return field is not None and self._can_read_field(record, field)
+
+    # ------------------------------------------------------------------
+    # Known values
+    # ------------------------------------------------------------------
+
+    @api.model
+    def _linked_records(self, record, run):
+        """Yield the records whose data is commonly copied into ``record``.
+
+        E.g. the customer of an order, named in its notes; the contact of a
+        lead, which duplicates the address; or any protected relation, such as
+        the bank accounts of a contact.
+        """
+        policy = run.resolver(record).policy(record._name)
+        rules = policy.rules if policy else {}
+        for name, field in record._fields.items():
+            if field.type not in RELATIONAL_TYPES or name in MAGIC_LOG_FIELDS:
                 continue
-            if field_names is None:
-                if fname in MAGIC_LOG_FIELDS:
-                    continue
-                if fname.startswith(("message_", "activity_")):
-                    continue
-            if field.type == "binary":
-                rule = self._resolve_rule(
-                    records._name, fname, policy_cache, rule_cache
-                )
-                if not rule or rule["action"] != "allow":
-                    continue
-            selected.append(fname)
-        return selected
-
-    # ------------------------------------------------------------------
-    # Value Conversion and Masking Actions
-    # ------------------------------------------------------------------
+            is_protected = name in rules and rules[name].protects
+            if is_protected or (field.type == "many2one" and field.store):
+                yield from record.sudo()[name]
 
     @api.model
-    def _convert_scalar(self, raw_value, field):
-        if field.type == "html":
-            return html2plaintext(raw_value).strip() if raw_value else False
-        if field.type in ("char", "text", "selection"):
-            return str(raw_value) if raw_value else False
-        if field.type == "date":
-            return fields.Date.to_string(raw_value) if raw_value else False
-        if field.type == "datetime":
-            return fields.Datetime.to_string(raw_value) if raw_value else False
-        if field.type == "boolean":
-            return bool(raw_value)
-        if field.type in NUMERIC_TYPES:
-            return raw_value if raw_value is not False and raw_value is not None else False
-        return raw_value
+    def _register_known_values(self, record, run, field_names=None):
+        """Register the protected text of a record, even if not requested.
 
-    @api.model
-    def _is_empty_value(self, value, field):
-        if field.type in NUMERIC_TYPES:
-            return value is False or value is None
-        if field.type == "boolean":
-            return False
-        return not value
-
-    @api.model
-    def _apply_scalar_rule(
-        self, record, fname, field, rule, session_data, in_call_redacted
-    ):
-        action = rule["action"]
-        raw_value = record[fname]
-        if self._is_empty_value(raw_value, field):
-            return self._convert_scalar(raw_value, field), False
-
-        converted = self._convert_scalar(raw_value, field)
-        if action == "redact":
-            if isinstance(converted, str) and len(converted) >= MIN_FREE_TEXT_LEN:
-                in_call_redacted.add(converted)
-            return REDACTED, True
-
-        if action == "pseudonymize":
-            token = self._issue_token(
-                session_data=session_data,
-                prefix=rule["prefix"],
-                model_name=record._name,
-                res_id=record.id,
-                field_name=fname,
-                real_value=str(converted),
-            )
-            return token, True
-
-        if action == "scale":
-            factor = session_data["scale_factor"]
-            if field.type == "integer":
-                return int(round(raw_value * factor)), True
-            return round(float(raw_value) * factor, 2), True
-
-        if action == "generalize":
-            if field.type in ("date", "datetime"):
-                return converted[:7], True
-            bucket = rule["bucket_size"] or 1000.0
-            low = math.floor(float(raw_value) / bucket) * bucket
-            high = low + bucket
-            return f"{low:g}-{high:g}", True
-
-        return converted, False
-
-    @api.model
-    def _sanitize_relational(
-        self,
-        record,
-        fname,
-        field,
-        explicit_rule,
-        session_data,
-        policy_cache,
-        rule_cache,
-        in_call_redacted,
-    ):
-        rel_records = record[fname]
-        if not rel_records:
-            return (False if field.type == "many2one" else []), False
-
-        comodel = field.comodel_name
-        eff_rule = explicit_rule
-        from_comodel = False
-        if not eff_rule:
-            eff_rule = self._resolve_rule(
-                comodel, "display_name", policy_cache, rule_cache
-            )
-            if (
-                (not eff_rule or eff_rule["action"] == "allow")
-                and comodel in self.env
-                and "name" in self.env[comodel]._fields
-            ):
-                eff_rule = self._resolve_rule(
-                    comodel, "name", policy_cache, rule_cache
-                )
-            from_comodel = True
-
-        action = eff_rule["action"] if eff_rule else "allow"
-        items = []
-        applied = False
-
-        for rel in rel_records:
-            disp = rel.display_name or ""
-            if action == "allow":
-                items.append({"id": rel.id, "display_name": disp})
-            elif action == "block" and from_comodel:
-                if disp and len(disp) >= MIN_FREE_TEXT_LEN:
-                    in_call_redacted.add(disp)
-                items.append({"id": rel.id})
-                applied = True
-            elif action == "redact":
-                if disp and len(disp) >= MIN_FREE_TEXT_LEN:
-                    in_call_redacted.add(disp)
-                items.append({"id": rel.id, "display_name": REDACTED})
-                applied = True
-            elif action == "pseudonymize":
-                if disp:
-                    token = self._issue_token(
-                        session_data=session_data,
-                        prefix=eff_rule["prefix"],
-                        model_name=comodel,
-                        res_id=rel.id,
-                        field_name="display_name",
-                        real_value=disp,
-                    )
-                    items.append({"id": rel.id, "display_name": token})
-                    applied = True
+        Otherwise asking only for a comment would send the names in it.
+        """
+        policy = run.resolver(record).policy(record._name)
+        for name, rule in (policy.rules if policy else {}).items():
+            if field_names is not None and name not in field_names:
+                continue
+            field = record._fields.get(name)
+            if field is None or field.type not in TEXT_TYPES or not rule.protects:
+                continue
+            # A value must be scrubbed no matter who can read its field.
+            for value in self._all_translations(record.sudo(), field):
+                if rule.action == "pseudonymize":
+                    self._issue_token(record, name, value, rule, run)
                 else:
-                    items.append({"id": rel.id, "display_name": False})
-            else:
-                items.append({"id": rel.id, "display_name": disp})
-
-        result = items[0] if field.type == "many2one" else items
-        return result, (action if applied else False)
+                    run.vault.remember_redacted(value, is_name=name == record._rec_name)
 
     @api.model
-    def _collect_blocked_value(self, record, fname, field, in_call_redacted):
-        raw_value = record[fname]
-        if field.type in RELATIONAL_TYPES:
-            for rel in raw_value:
-                if rel.display_name and len(rel.display_name) >= MIN_FREE_TEXT_LEN:
-                    in_call_redacted.add(rel.display_name)
+    def _all_translations(self, record, field):
+        """Return the values of a text field, the one in the user language first.
+
+        Notes are not necessarily written in the language of the user.
+        """
+        values = [record[field.name]]
+        if field.translate:
+            values += [
+                record.with_context(lang=lang)[field.name]
+                for lang, _name in self.env["res.lang"].get_installed()
+            ]
+        converted = (convert_scalar(value, field) for value in values)
+        return list(dict.fromkeys(filter(None, converted)))
+
+    @api.model
+    def _register_mentioned_partners(self, run):
+        """Register the contacts named in texts, related to them or not.
+
+        The outcome tells whether a text matches the data of a contact, so that
+        data is only compared if the user can read it. Of other contacts,
+        employees only get their name hidden, and external users nothing.
+        """
+        names = set()
+        for container, key, settings in run.text_slots:
+            if settings.scan and settings.extended:
+                names |= name_candidates(container[key])
+        if not names:
             return
-        if self._is_empty_value(raw_value, field):
-            return
-        converted = self._convert_scalar(raw_value, field)
-        if isinstance(converted, str) and len(converted) >= MIN_FREE_TEXT_LEN:
-            in_call_redacted.add(converted)
-
-    # ------------------------------------------------------------------
-    # Token Management, Free-Text Scrubbing, and Access Checks
-    # ------------------------------------------------------------------
-
-    @api.model
-    def _issue_token(
-        self,
-        *,
-        session_data,
-        prefix,
-        model_name,
-        res_id,
-        field_name,
-        real_value,
-    ):
-        index_key = f"{prefix}|{real_value}"
-        existing_id = session_data["index"].get(index_key)
-        if existing_id:
-            return f"[{existing_id}]"
-
-        counter = session_data["counters"].get(prefix, 0) + 1
-        session_data["counters"][prefix] = counter
-        token_id = f"{prefix}_{counter:02d}"
-        session_data["index"][index_key] = token_id
-        session_data["tokens"][token_id] = {
-            "model": model_name,
-            "res_id": res_id,
-            "field": field_name,
-            "value": real_value,
-        }
-        return f"[{token_id}]"
+        partners = self.env["res.partner"].sudo().with_context(active_test=False)
+        partners = partners.search([("name", "in", list(names))])
+        readable = partners.with_env(self.env)._filtered_access("read")
+        for partner in partners:
+            if partner in readable:
+                self._register_known_values(partner, run)
+            elif self.env.user._is_internal():
+                self._register_known_values(partner, run, ["name"])
 
     @api.model
-    def _build_free_text_replacements(self, session_data, in_call_redacted):
-        mapping = {}
-        for tok_id, entry in (session_data.get("tokens") or {}).items():
-            val = entry.get("value")
-            if isinstance(val, str) and len(val) >= MIN_FREE_TEXT_LEN:
-                mapping.setdefault(val.casefold(), f"[{tok_id}]")
-        for secret_val in in_call_redacted:
-            if isinstance(secret_val, str) and len(secret_val) >= MIN_FREE_TEXT_LEN:
-                mapping.setdefault(secret_val.casefold(), REDACTED)
-
-        # Preserve original-case keys for regex matching, sorted longest first.
-        originals = {}
-        for entry in (session_data.get("tokens") or {}).values():
-            val = entry.get("value")
-            if isinstance(val, str) and len(val) >= MIN_FREE_TEXT_LEN:
-                originals[val] = mapping[val.casefold()]
-        for secret_val in in_call_redacted:
-            if isinstance(secret_val, str) and len(secret_val) >= MIN_FREE_TEXT_LEN:
-                originals.setdefault(secret_val, REDACTED)
-
-        return sorted(originals.items(), key=lambda item: len(item[0]), reverse=True)
+    def _register_terms(self, run):
+        """Register the dictionary of nicknames and other sensitive terms."""
+        for term in self.env["ai.privacy.term"]._get_terms(run.companies):
+            partner = term.partner_id
+            rule = partner and run.resolver(partner).label_rule("res.partner")
+            if not rule or rule.action != "pseudonymize":
+                run.vault.remember_redacted(term.name)
+                continue
+            name = partner.name or term.name
+            self._issue_token(partner, "name", name, rule, run)
+            self._issue_token(partner, "name", term.name, rule, run, is_name=False)
 
     @api.model
-    def _scrub_text(self, text, replacements):
-        # Neutralize any literal token-like patterns first to prevent injection.
-        scrubbed = OUTBOUND_TOKEN_RE.sub(r"(\1)", text)
-        if not replacements:
-            return scrubbed
+    def _token_identity(self, record, field_name, value):
+        """Return what a token stands for.
 
-        lookup = {orig.casefold(): repl for orig, repl in replacements}
-        pattern = re.compile(
-            "|".join(re.escape(orig) for orig, _repl in replacements),
-            re.IGNORECASE,
+        Whatever names a record stands for the record itself, so that homonyms
+        are told apart. Any other value stands for itself.
+        """
+        record = record.sudo()
+        if field_name == "display_name":
+            field_name = record._rec_name or field_name
+        # E.g. the name of a user is the name of its contact.
+        while related := record._fields[field_name].related:
+            *path, field_name = related.split(".")
+            for relation in path:
+                record = record[relation][:1]
+        if record and field_name in (record._rec_name, "display_name"):
+            return f"{record._name},{record.id}"
+        return f"={value}"
+
+    @api.model
+    def _issue_token(self, record, field_name, value, rule, run, is_name=None):
+        if is_name is None:
+            # Labels may include the name of other records.
+            is_name = field_name == record._rec_name
+        token_id, token = run.vault.issue(
+            rule.prefix,
+            value,
+            identity=self._token_identity(record, field_name, value),
+            sources=[(record._name, record.id, field_name)],
+            is_name=is_name,
         )
-        return pattern.sub(lambda m: lookup[m.group(0).casefold()], scrubbed)
+        run.add_context(record, token_id)
+        return token
+
+    # ------------------------------------------------------------------
+    # Free text
+    # ------------------------------------------------------------------
 
     @api.model
-    def _user_can_read_entry(self, entry):
-        model_name = entry.get("model")
-        res_id = entry.get("res_id")
-        field_name = entry.get("field")
-        if not model_name or not res_id or model_name not in self.env:
-            return False
+    def _detect_entities(self, text):
+        """Yield the ``(start, end, kind)`` of unregistered personal data.
 
-        record = self.env[model_name].browse(res_id)
-        if not record.exists() or not record.has_access("read"):
-            return False
+        To be extended to plug in a named entity recognition model. The kind is
+        the prefix of the tokens: capital letters, digits and underscores.
+        """
+        yield from detect_identifiers(text)
+        yield from detect_names(text)
 
-        if field_name and field_name in record._fields:
-            field = record._fields[field_name]
-            if field.groups and not self.env.user.has_groups(field.groups):
-                return False
-        return True
+    @api.model
+    def _scrub_texts(self, run):
+        run.add_session_context()
+        self._register_mentioned_partners(run)
+        self._register_terms(run)
+        run.scrub(self._detect_entities)
+
+    # ------------------------------------------------------------------
+    # Record sanitization
+    # ------------------------------------------------------------------
+
+    @api.model
+    def _sanitize_record(self, record, field_names, run):
+        row = {"id": record.id}
+        for name in field_names:
+            field = record._fields[name]
+            rule = run.resolver(record).rule(record._name, name)
+            if field.type == "binary" and (not rule or rule.protects):
+                # Only sent when explicitly allowed.
+                continue
+            if rule and rule.action == "block":
+                self._remember_blocked(record, name, rule, run)
+                run.mark(name, "block")
+            elif field.type in RELATIONAL_TYPES:
+                items, action = self._sanitize_relation(record[name], rule, run)
+                if field.type == "many2one":
+                    items = items[0] if items else False
+                row[name] = items
+                if action:
+                    run.mark(name, action)
+            elif rule and rule.protects and not is_empty(record[name], field):
+                row[name] = self._mask_scalar(record, name, rule, run)
+                run.mark(name, rule.action)
+            elif field.type in TEXT_TYPES:
+                run.put_text(row, name, convert_scalar(record[name], field))
+            elif field.type in ("reference", "json", "properties"):
+                self._put_structured(row, name, record[name], run)
+            else:
+                row[name] = convert_scalar(record[name], field)
+        return row
+
+    @api.model
+    def _mask_scalar(self, record, field_name, rule, run):
+        """Return the masked version of a non-empty, non-relational value."""
+        field = record._fields[field_name]
+        value = convert_scalar(record[field_name], field)
+        if rule.action == "pseudonymize":
+            return self._issue_token(record, field_name, str(value), rule, run)
+        if rule.action == "scale" and field.type in NUMERIC_TYPES:
+            scaled = value * run.vault.scale_factor
+            return round(scaled) if field.type == "integer" else round(scaled, 2)
+        if rule.action == "generalize" and field.type in DATE_TYPES:
+            return value[:7]
+        if rule.action == "generalize" and field.type in NUMERIC_TYPES:
+            return bucket_label(value, rule.bucket_size)
+        # Redact, as well as anything that cannot be applied to this field.
+        if field.type in TEXT_TYPES:
+            run.vault.remember_redacted(value)
+        return REDACTED
+
+    @api.model
+    def _sanitize_relation(self, related, rule, run):
+        """Return the outbound items of a relation and the action applied.
+
+        Allowing a relation sends it, but the policy of the related model keeps
+        protecting its label unless the rule explicitly ignores it.
+        """
+        readable_ids = set(related._filtered_access("read").ids)
+        items = []
+        action = False
+        for record in related:
+            item = {"id": record.id}
+            items.append(item)
+            label = record.display_name if record.id in readable_ids else False
+            if not label:
+                continue
+            if rule and rule.action == "allow_label":
+                run.put_text(item, "display_name", label, TextSettings(scan=False))
+                continue
+            label_rule = rule if rule and rule.protects else None
+            label_rule = label_rule or run.resolver(record).label_rule(record._name)
+            if not label_rule:
+                run.put_text(item, "display_name", label)
+                continue
+            action = label_rule.action
+            if run.settings.scan:
+                self._register_known_values(record, run)
+            if action == "pseudonymize":
+                item["display_name"] = self._issue_token(
+                    record, "display_name", label, label_rule, run
+                )
+                continue
+            if not label_rule.implicit:
+                run.vault.remember_redacted(label)
+            if action != "block":
+                item["display_name"] = REDACTED
+        return items, action
+
+    @api.model
+    def _remember_blocked(self, record, field_name, rule, run):
+        field = record._fields[field_name]
+        if field.type in TEXT_TYPES:
+            value = convert_scalar(record[field_name], field)
+            if value:
+                run.vault.remember_redacted(value)
+        elif field.type in RELATIONAL_TYPES and not rule.implicit:
+            for related in record[field_name]._filtered_access("read"):
+                if related.display_name:
+                    run.vault.remember_redacted(related.display_name)
+
+    @api.model
+    def _put_structured(self, container, key, value, run):
+        """Store a nested value, sanitizing the text and records inside it."""
+        if isinstance(value, models.BaseModel):
+            items, _action = self._sanitize_relation(value.exists(), None, run)
+            container[key] = items if len(items) > 1 else (items or [False])[0]
+        elif isinstance(value, Mapping):
+            container[key] = {}
+            for child_key, child in value.items():
+                self._put_structured(container[key], str(child_key), child, run)
+        elif isinstance(value, list | tuple):
+            container[key] = [None] * len(value)
+            for position, child in enumerate(value):
+                self._put_structured(container[key], position, child, run)
+        elif value is None or isinstance(value, bool | int | float):
+            container[key] = value
+        else:
+            run.put_text(container, key, str(value))

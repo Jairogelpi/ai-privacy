@@ -1,6 +1,8 @@
 # Copyright 2026 jairogelpi
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl-3.0).
 
+from psycopg2 import IntegrityError
+
 from odoo.exceptions import ValidationError
 from odoo.tests import TransactionCase, tagged
 from odoo.tools import mute_logger
@@ -109,12 +111,15 @@ class TestAiPrivacyPolicy(TransactionCase):
                 "action": "redact",
             }
         )
-        with mute_logger("odoo.sql_db"), self.assertRaises(Exception):
-            with self.cr.savepoint():
-                self.Rule.create(
-                    {
-                        "policy_id": policy.id,
-                        "field_id": self.field_vat.id,
-                        "action": "block",
-                    }
-                )
+        with (
+            mute_logger("odoo.sql_db"),
+            self.assertRaises(IntegrityError),
+            self.cr.savepoint(),
+        ):
+            self.Rule.create(
+                {
+                    "policy_id": policy.id,
+                    "field_id": self.field_vat.id,
+                    "action": "block",
+                }
+            )

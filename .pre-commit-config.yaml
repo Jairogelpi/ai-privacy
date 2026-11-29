@@ -1,0 +1,25 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: ruff check
+        language: python
+        types: [python]
+        additional_dependencies: [ruff]
+      - id: ruff-format
+        name: ruff format
+        entry: ruff format
+        language: python
+        types: [python]
+        additional_dependencies: [ruff]
+      - id: pylint-odoo
+        name: pylint-odoo
+        entry: >-
+          pylint --load-plugins=pylint_odoo --disable=all --enable=odoolint
+          --valid-odoo-versions=19.0
+          --manifest-required-authors=jairogelpi ai_privacy_guard
+        language: python
+        pass_filenames: false
+        types: [python]
+        additional_dependencies: [pylint-odoo]

@@ -1,10 +1,12 @@
 # Copyright 2026 jairogelpi
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl-3.0).
 
-import hashlib
 from datetime import timedelta
 
 from odoo import api, fields, models
+from odoo.tools.constants import GC_UNLINK_LIMIT
+
+from ..tools.params import get_positive_int
 
 DEFAULT_RETENTION_DAYS = 180
 
@@ -13,17 +15,17 @@ class AiPrivacyAudit(models.Model):
     _name = "ai.privacy.audit"
     _description = "AI Privacy Audit Log"
     _order = "create_date desc, id desc"
+    _rec_name = "session_ref"
 
     user_id = fields.Many2one(
         "res.users",
-        string="User",
         required=True,
         readonly=True,
-        ondelete="cascade",
+        # Deleting a user must not erase the trail of what they sent.
+        ondelete="restrict",
     )
     company_id = fields.Many2one(
         "res.company",
-        string="Company",
         readonly=True,
         ondelete="set null",
     )
@@ -51,17 +53,10 @@ class AiPrivacyAudit(models.Model):
         readonly=True,
     )
     session_ref = fields.Char(
-        string="Session Ref",
         readonly=True,
         index=True,
         help="Truncated SHA-256 reference of the privacy session key.",
     )
-
-    @api.model
-    def _hash_session_key(self, session_key):
-        if not session_key:
-            return False
-        return hashlib.sha256(session_key.encode("utf-8")).hexdigest()[:8]
 
     @api.model
     def _log_event(
@@ -77,6 +72,7 @@ class AiPrivacyAudit(models.Model):
     ):
         valid_sources = {k for k, _label in self._fields["context_source"].selection}
         source = context_source if context_source in valid_sources else "api"
+        digest = session_key and self.env["ai.privacy.session"]._hash_key(session_key)
         return self.sudo().create(
             {
                 "user_id": self.env.uid,
@@ -87,24 +83,18 @@ class AiPrivacyAudit(models.Model):
                 "fields_masked": fields_masked or {},
                 "action_count": action_count,
                 "context_source": source,
-                "session_ref": self._hash_session_key(session_key),
+                "session_ref": digest and digest[:8],
             }
         )
 
-    @api.model
+    @api.autovacuum
     def _gc_old(self):
-        raw = (
-            self.env["ir.config_parameter"]
-            .sudo()
-            .get_param("ai_privacy_guard.audit_retention_days", DEFAULT_RETENTION_DAYS)
+        days = get_positive_int(
+            self.env, "ai_privacy_guard.audit_retention_days", DEFAULT_RETENTION_DAYS
         )
-        try:
-            days = int(raw)
-        except (TypeError, ValueError):
-            days = DEFAULT_RETENTION_DAYS
-        days = max(days, 1)
         cutoff = fields.Datetime.now() - timedelta(days=days)
-        old_logs = self.sudo().search([("create_date", "<", cutoff)])
-        if old_logs:
-            old_logs.unlink()
-        return True
+        old_logs = self.sudo().search(
+            [("create_date", "<", cutoff)], limit=GC_UNLINK_LIMIT
+        )
+        old_logs.unlink()
+        return len(old_logs), len(old_logs) == GC_UNLINK_LIMIT  # done, remaining

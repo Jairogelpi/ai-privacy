@@ -11,6 +11,5 @@ env/
 build/
 dist/
 *.log
-*.pot
 .DS_Store
 Thumbs.db

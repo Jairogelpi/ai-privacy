@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <odoo noupdate="1">
     <record id="preset_policy_res_partner" model="ai.privacy.policy">
         <field name="name">GDPR - Contacts (res.partner)</field>
@@ -57,6 +57,18 @@
         <field name="action">block</field>
     </record>
 
+    <record id="preset_rule_partner_latitude" model="ai.privacy.rule">
+        <field name="policy_id" ref="preset_policy_res_partner"/>
+        <field name="field_id" ref="base.field_res_partner__partner_latitude"/>
+        <field name="action">block</field>
+    </record>
+
+    <record id="preset_rule_partner_longitude" model="ai.privacy.rule">
+        <field name="policy_id" ref="preset_policy_res_partner"/>
+        <field name="field_id" ref="base.field_res_partner__partner_longitude"/>
+        <field name="action">block</field>
+    </record>
+
     <record id="preset_policy_res_partner_bank" model="ai.privacy.policy">
         <field name="name">GDPR - Bank Accounts (res.partner.bank)</field>
         <field name="model_id" ref="base.model_res_partner_bank"/>
@@ -68,6 +80,25 @@
     <record id="preset_rule_bank_acc_number" model="ai.privacy.rule">
         <field name="policy_id" ref="preset_policy_res_partner_bank"/>
         <field name="field_id" ref="base.field_res_partner_bank__acc_number"/>
+        <field name="action">redact</field>
+    </record>
+
+    <record id="preset_policy_res_users" model="ai.privacy.policy">
+        <field name="name">GDPR - Users (res.users)</field>
+        <field name="model_id" ref="base.model_res_users"/>
+        <field name="mode">denylist</field>
+        <field name="apply_on_free_text" eval="True"/>
+        <!-- Do not clash with a policy that already exists. -->
+        <field
+            name="active"
+            model="ai.privacy.policy"
+            eval="not obj().search_count([('model', '=', 'res.users'), ('company_id', '=', False)])"
+        />
+    </record>
+
+    <record id="preset_rule_user_login" model="ai.privacy.rule">
+        <field name="policy_id" ref="preset_policy_res_users"/>
+        <field name="field_id" ref="base.field_res_users__login"/>
         <field name="action">redact</field>
     </record>
 </odoo>
