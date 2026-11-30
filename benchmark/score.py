@@ -1,4 +1,6 @@
-"""Score the output of run.py: ``python benchmark/score.py output.txt``.
+"""Score the output of run.py: ``python benchmark/score.py output.txt [minimum]``.
+
+It fails if less than the minimum, e.g. 0.97, is hidden.
 
 A value counts as leaked if any of its significant words is still readable.
 """
@@ -9,7 +11,7 @@ import re
 import sys
 from collections import Counter
 
-TOKEN_RE = re.compile(r"\[[A-Z]+_\d+(?:_[A-Z]+)?\]|\[REDACTED\]")
+TOKEN_RE = re.compile(r"\[[A-Z][A-Z_]*_\d+(?:_[A-Z]+)?\]|\[REDACTED\]")
 WORD_RE = re.compile(r"\w+")
 NAMES = ("PERSON", "ADDRESS", "HEALTH", "EMAIL", "USERNAME")
 
@@ -45,7 +47,9 @@ def main():
         for start, end, kind in item["spans"]:
             personal.update(range(start, end))
             total[kind] += 1
-            leaked[kind] += is_leaked(text, start, end, kind, hidden)
+            if is_leaked(text, start, end, kind, hidden):
+                leaked[kind] += 1
+                print(f"missed {kind}: {text[start:end]!r} in {row['outbound']!r}")
         for match in re.finditer(r"\w{3,}", text):
             positions = set(range(*match.span()))
             if not positions & personal:
@@ -54,9 +58,12 @@ def main():
     for kind, count in sorted(total.items()):
         print(f"{kind:12}{count - leaked[kind]:4} / {count}")
     count = total.total()
-    print(f"hidden: {(count - leaked.total()) / count:.1%} of {count}")
+    hidden_rate = (count - leaked.total()) / count
+    print(f"hidden: {hidden_rate:.1%} of {count}")
     print(f"ordinary words altered: {altered / words:.1%}")
     print(f"exact round trips: {exact} / {len(corpus)}")
+    if len(sys.argv) > 2 and hidden_rate < float(sys.argv[2]):
+        sys.exit("Below the minimum")
 
 
 if __name__ == "__main__":

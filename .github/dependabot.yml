@@ -11,7 +11,11 @@ updates:
     directory: /ner_service
     schedule:
       interval: monthly
+    ignore:
+      # Not supported by GLiNER yet.
+      - dependency-name: transformers
+        versions: [">=5.23"]
   - package-ecosystem: docker
-    directory: /ner_service
+    directories: [/ner_service, /llm_service]
     schedule:
       interval: monthly
