@@ -92,6 +92,19 @@ class TokenVault:
             owners.append(token_id)
         return token_id, self.variant(token_id, value)
 
+    def issue_name(self, prefix, value, *, identity, sources=()):
+        """Issue the token of a name that is only looked for word by word.
+
+        Unlike a registered value, it must not be searched inside other data, such
+        as an email address.
+        """
+        token_id = self._identify(prefix, identity)
+        entry = self._tokens[token_id]
+        self._add_sources(entry, sources)
+        if value not in entry["names"]:
+            entry["names"].append(value)
+        self.variant(token_id, value)
+
     def _identify(self, prefix, identity):
         """Return the token id of an identity, creating it on first use."""
         index_key = f"{prefix}|{identity}"

@@ -50,8 +50,14 @@ class AiPrivacyEngine(models.AbstractModel):
         result = self.sanitize_records(record, context_source="manual_preview")
         row = result["records"][0]
         names = self._select_fields(record, None)
+        # The labels of the fields themselves are not translated.
+        labels = {
+            name: description["string"]
+            for name, description in record.fields_get(names, ["string"]).items()
+        }
         preview_fields = [
             self._prepare_preview_field(record, name, row, result["masked"])
+            | {"label": labels.get(name) or name}
             for name in names
             # Binary content is not worth showing.
             if record._fields[name].type != "binary"
@@ -82,7 +88,6 @@ class AiPrivacyEngine(models.AbstractModel):
             action = "free_text"
         return {
             "name": name,
-            "label": field.string or name,
             "type": field.type,
             "raw": self._format_preview_raw(record, name),
             "sanitized": self._format_preview_value(row[name], field)

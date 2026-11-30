@@ -278,7 +278,7 @@ class TestAiPrivacyLeaks(TransactionCase):
             {"owner": self.partner, "notes": ["Acme Secreta SL", 1, None]},
             run,
         )
-        run.scrub(self.Engine._detect_entities)
+        run.scrub({})
         self.assertEqual(
             run_result["data"],
             {

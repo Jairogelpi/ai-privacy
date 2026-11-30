@@ -2,12 +2,14 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl-3.0).
 
 import time
+from datetime import date
 
 from odoo import Command
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import TransactionCase, new_test_user, tagged
 
-from ..tools.entities import detect_identifiers, detect_names
+from ..tools.context_entities import detect_in_context
+from ..tools.entities import detect_identifiers, detect_names, extend_name
 from ..tools.text_scrubber import is_typo
 from ..tools.token_vault import _position, _suffix
 
@@ -52,6 +54,168 @@ class TestAiPrivacyDetection(TransactionCase):
         return self.Engine.sanitize_records(partner, ["comment"])["records"][0][
             "comment"
         ]
+
+    def test_identifiers_of_spain(self):
+        for text, kind in (
+            ("12.345.678-Z", "VAT"),
+            ("12345678 Z", "VAT"),
+            ("28/1234567/42", "SSN"),
+            ("281234567840", "SSN"),
+            ("4304BGS", "PLATE"),
+            ("0812 CXG", "PLATE"),
+            ("M-1234-AB", "PLATE"),
+            ("88.14.203.77", "IP"),
+        ):
+            with self.subTest(text=text):
+                found = list(detect_identifiers(f"y {text}, y"))
+                self.assertIn((2, 2 + len(text), kind), found)
+        for text, expected in (
+            ("IBAN ES9121000418450200051332 sigue pendiente", (5, 29)),
+            ("IBAN ES91 2100 0418 4502 0005 1332 y no", (5, 34)),
+            ("pago 4111 1111 1111 1111 04 28", (5, 24)),
+            ("pedido 12 4111-1111-1111-1111", (10, 29)),
+        ):
+            with self.subTest(text=text):
+                found = [span[:2] for span in detect_identifiers(text)]
+                self.assertIn(expected, found)
+        year = date.today().year
+        for text, expected in (
+            (f"04-08-{year - 40}", True),
+            (f"{year - 40}-08-04", True),
+            (f"04/08/{year - 1}", False),
+            (f"04/08/{year - 200}", False),
+        ):
+            with self.subTest(text=text):
+                kinds = [kind for _start, _end, kind in detect_identifiers(text)]
+                self.assertEqual("BIRTH_DATE" in kinds, expected)
+        found = list(detect_identifiers("matrícula 4304bgs"))
+        self.assertEqual(found, [(10, 17, "PLATE")])
+        for text in (
+            "12.345.678-A",
+            "1500 RPM, 2000 KWH",
+            "1500 pts",
+            "28/1234567/43",
+            "version 4.2.1",
+            "1.2.3.4.5",
+            "999.1.1.1",
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(list(detect_identifiers(text)))
+
+    def _in_context(self, text):
+        return [(kind, text[start:end]) for start, end, kind in detect_in_context(text)]
+
+    def test_credentials(self):
+        for text, expected in (
+            ("Contraseña del wifi de la oficina: Tortuga#77.", "Tortuga#77"),
+            ("clave Barrilete_9, gracias", "Barrilete_9"),
+            ("PASSWORD TEMPORAL Verano2026*", "Verano2026*"),
+            ("Código del portal 4471B.", "4471B"),
+            ("my password is sunflower", "sunflower"),
+            ("Password:\nhunter22", "hunter22"),
+            ("contraseña: caracola", "caracola"),
+            ("PIN 4821", "4821"),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(self._in_context(text), [("PASSWORD", expected)])
+        self.assertEqual(
+            self._in_context("usuario: mgarrido_82"), [("USERNAME", "mgarrido_82")]
+        )
+        for text in (
+            "La clave del negocio es vender",
+            "ha olvidado la contraseña para entrar",
+            "Contraseña caducada\nPedido 123456",
+            "el usuario no puede entrar",
+            "compass 1234",
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(self._in_context(text))
+
+    def test_health(self):
+        for text, expected in (
+            ("está embarazada de 5 meses, no puede", "embarazada de 5 meses"),
+            ("le dio un ataque de pánico.", "ataque de pánico"),
+            ("toma Sintrom", "Sintrom"),
+            ("por su embarazo", "embarazo"),
+            ("tiene una fractura de muñeca", "fractura de muñeca"),
+            ("alergia: frutos secos", "alergia: frutos"),
+            ("alérgica a la penicilina", "alérgica a la penicilina"),
+            ("operado de la rodilla izquierda", "operado de la rodilla izquierda"),
+            ("discapacidad del 33%", "discapacidad del 33%"),
+            ("padece fotofobia leve", "padece fotofobia leve"),
+            ("she is pregnant", "pregnant"),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(self._in_context(text), [("HEALTH", expected)])
+        for text in (
+            "academia gratis por la pandemia",
+            "la factura de la operación de venta",
+            "problemas de stock y rotura de cristales",
+            "cable de alta tensión",
+            "la baja del contrato",
+        ):
+            with self.subTest(text=text):
+                self.assertFalse(self._in_context(text))
+
+    def test_announced_names(self):
+        for text, expected in (
+            ("la señora Wang quiere", "Wang"),
+            ("soy Zuriñe, la de siempre", "Zuriñe"),
+            ("preguntar por la Trini", "Trini"),
+            ("Un saludo,\nOlmo", "Olmo"),
+        ):
+            with self.subTest(text=text):
+                found = [text[start:end] for start, end, _k in detect_names(text)]
+                self.assertEqual(found, [expected])
+        self.assertFalse(list(detect_names("Gracias\nPedido Urgente de sillas")))
+
+    def test_detected_name_is_found_everywhere(self):
+        partner = self.Partner.create({"name": "Acme"})
+        outbound = self._comment(
+            partner, "Don Violeto Prado llamó. Gracias Violeto. Firma: v.prado@x.test"
+        )
+        self.assertEqual(
+            outbound,
+            "Don [PERSON_01] llamó. Gracias [PERSON_01_B]. Firma: [EMAIL_01]",
+        )
+
+    def test_detected_name_of_a_known_contact(self):
+        self.Partner.create({"name": "Juan Gilabert"})
+        partner = self.Partner.create({"name": "Acme"})
+        outbound = self._comment(partner, "Don Juan Gilabert. Luego Juan")
+        self.assertEqual(outbound, "Don [NAME_02]. Luego [NAME_02_B]")
+
+    def test_partly_detected_name(self):
+        text = "Ana Xolotl de la Huitz, pedir"
+        for start, end in ((0, 3), (0, 6), (4, 7)):
+            first, last = extend_name(text, start, end)
+            self.assertEqual(text[first:last], text[start:22].lstrip())
+        for text, expected in (
+            ("ana xolotl", "ana"),
+            ("ANA PIDE", "ANA"),
+            ("Ana. Pide", "Ana"),
+            ("Ana\nPide", "Ana"),
+            ("Ana SL", "Ana"),
+            ("Ana Empresa", "Ana"),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(text[slice(*extend_name(text, 0, 3))], expected)
+
+    def test_hostile_context_is_fast(self):
+        for text in (
+            "clave " * 5000,
+            "alergia a " * 5000,
+            "password: " + "a" * 50000,
+            "x" * 50000 + "itis",
+            "1" * 50000,
+            "Ana " * 10000,
+        ):
+            started = time.monotonic()
+            list(detect_in_context(text))
+            list(detect_identifiers(text))
+            list(detect_names(text))
+            extend_name(text, 0, 3)
+            self.assertLess(time.monotonic() - started, 2, text[:20])
 
     # -- Homonyms -----------------------------------------------------------
 

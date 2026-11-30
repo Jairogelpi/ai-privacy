@@ -7,11 +7,17 @@ from dataclasses import dataclass, field as dataclass_field, replace
 
 from odoo.api import Environment
 
+from .entities import extend_name, name_parts
+from .folding import fold_key
 from .policy_resolver import PolicyResolver
-from .text_scrubber import TextScrubber, TextSettings
+from .text_scrubber import MIN_VALUE_LENGTH, TextScrubber, TextSettings
 from .token_vault import TokenVault
 
 REDACTED = "[REDACTED]"
+
+
+def _name_words(name):
+    return {word for word, is_nickname in name_parts(name) if not is_nickname}
 
 
 @dataclass
@@ -100,17 +106,69 @@ class SanitizeRun:
 
     def extended_texts(self):
         """Return the texts, without repetitions, where entities are detected."""
+        return list(dict.fromkeys(text for text, _settings in self._extended_slots()))
+
+    def _extended_slots(self):
         texts = [(slot[key], settings) for slot, key, settings in self.text_slots]
         for mapping, settings in self.key_slots:
             texts += [(key, settings) for key in mapping]
-        return list(
-            dict.fromkeys(
-                text for text, settings in texts if settings.scan and settings.extended
-            )
-        )
+        return [
+            (text, settings)
+            for text, settings in texts
+            if settings.scan and settings.extended
+        ]
 
-    def scrub(self, detect):
-        scrubber = TextScrubber(self.vault, REDACTED, detect)
+    def _issue_names(self, entities):
+        """Issue the tokens of the names detected, before any text is scrubbed.
+
+        So that they are also found wherever they went unnoticed, even in part.
+        """
+        names = [
+            (text[start:end], settings)
+            for text, settings in self._extended_slots()
+            for start, end, kind in entities.get(text, ())
+            if kind == "PERSON" and end - start >= MIN_VALUE_LENGTH
+        ]
+        known = {*self.vault.owners, *self.vault.redacted}
+        words_known = [
+            _name_words(name)
+            for name in (
+                *(name for _token_id, name in self.vault.names()),
+                *(key for key, is_name in self.vault.redacted.items() if is_name),
+            )
+        ]
+        # The longest first: the rest may be parts of them.
+        for name, settings in sorted(names, key=lambda item: -len(item[0])):
+            key = fold_key(name)
+            words = _name_words(name)
+            if not words:
+                continue
+            if key in known or any(words <= other for other in words_known):
+                continue
+            self.vault.issue_name(
+                "PERSON", name, identity=f"={key}", sources=settings.sources
+            )
+            known.add(key)
+            words_known.append(words)
+
+    def scrub(self, entities):
+        """Scrub the texts.
+
+        :param entities: the ``(start, end, kind)`` of what is detected in each text
+        """
+        entities = {
+            text: [
+                (*extend_name(text, start, end), kind)
+                if kind == "PERSON"
+                else (start, end, kind)
+                for start, end, kind in found
+            ]
+            for text, found in entities.items()
+        }
+        self._issue_names(entities)
+        scrubber = TextScrubber(
+            self.vault, REDACTED, lambda text: entities.get(text, ())
+        )
         for container, key, settings in self.text_slots:
             original = container[key]
             container[key] = scrubber.scrub(original, settings)

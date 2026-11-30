@@ -9,7 +9,8 @@ values misses, but cannot recognize every name: override the engine method
 """
 
 import re
-from itertools import pairwise
+from datetime import date
+from itertools import combinations, pairwise
 
 from .folding import fold
 
@@ -22,7 +23,10 @@ IBAN_RE = re.compile(
     r"\b[A-Za-z]{2}\d{2}(?:[ -]?[A-Za-z0-9]{4}){2,7}(?:[ -]?\w{1,3})?\b"
 )
 CARD_RE = re.compile(r"\b\d(?:[ -]?\d){12,18}\b")
-NIF_RE = re.compile(r"\b(?:[XYZxyz][ -]?)?\d{7,8}[ -]?[A-Za-z]\b")
+NIF_RE = re.compile(
+    r"\b(?:[XYZxyz][ .-]?(?:\d{7}|\d[. ]\d{3}[. ]\d{3})"
+    r"|\d{8}|\d{2}[. ]\d{3}[. ]\d{3})[ .-]{0,3}[A-Za-z]\b"
+)
 CIF_RE = re.compile(r"\b[A-HJNP-SUVWa-hjnp-suvw][ -]?\d{7}[ -]?[\dA-Ja-j]\b")
 PHONE_RE = re.compile(
     r"(?<![\w+])(?:"
@@ -36,11 +40,49 @@ PHONE_RE = re.compile(
     r"|[6789]\d{2}(?:[ .-]?\d{2}){3}"
     r")(?!\w)"
 )
+# Social security number: province, number and control digits.
+SSN_RE = re.compile(r"(?<!\w)\d{2}[ /.-]?\d{7,8}[ /.-]?\d{2}(?!\w)")
+PLATE_RE = re.compile(
+    r"(?<!\w)(?:\d{4}[ -]?[BCDFGHJKLMNPRSTVWXYZ]{3}"
+    # Until 2000.
+    r"|[A-Z]{1,2}-\d{4}-[A-Z]{1,2})(?!\w)"
+)
+# Written like the letters of a plate.
+UNITS = frozenset(
+    """
+    CFM CMS DBM GHZ GRS HZS KGS KHZ KMS KWH LTS MHZ MLS MMS MTS PCS PTS PVP RPM
+    """.split()
+)
+# Not in capitals it could be an amount ("1500 pts"): only next to what it is.
+LOWER_PLATE_RE = re.compile(
+    r"(?:(?<=matricula )|(?<=matrícula )|(?<=matricula: )|(?<=matrícula: )"
+    r"|(?<=coche )|(?<=furgo )|(?<=furgoneta )|(?<=camion )|(?<=camión )"
+    r"|(?<=moto )|(?<=vehiculo )|(?<=vehículo ))"
+    r"\d{4}[ -]?[bcdfghjklmnprstvwxyz]{3}(?!\w)",
+    re.IGNORECASE,
+)
+PASSPORT_RE = re.compile(
+    r"(?:(?<=pasaporte )|(?<=pasaporte: )|(?<=passport )|(?<=passport: ))"
+    r"[A-Za-z]{2,3}[ -]?\d{6}(?!\w)",
+    re.IGNORECASE,
+)
+IP_RE = re.compile(
+    r"(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)"
+    r"(?!\w|\.\d)"
+)
+# As in the documents of several countries.
+DOCUMENT_RE = re.compile(r"(?<!\w)[A-Z]{3}\d{6}(?!\w)")
+DATE_RE = re.compile(
+    r"(?<![\w/.-])(?:\d{1,2}([/.-])\d{1,2}\1(\d{4})|(\d{4})-\d{2}-\d{2})(?![\w/-])"
+)
+# Older dates are hardly of anything but births.
+BIRTH_MIN_AGE = 14
+BIRTH_MAX_AGE = 110
 NIF_LETTERS = "TRWAGMYFPDXBNJZSQVHLCKE"
 
 
 def _compact(text):
-    return re.sub(r"[ -]", "", text).upper()
+    return re.sub(r"[ ./-]", "", text).upper()
 
 
 def _is_iban(text):
@@ -65,6 +107,24 @@ def _is_nif(text):
     return len(number) == 8 and NIF_LETTERS[int(number) % 23] == code[-1]
 
 
+def _is_ssn(text):
+    code = _compact(text)
+    number = code[:-2]
+    # Short numbers leave no room for the eighth digit.
+    if int(code[2:-2]) < 10_000_000:
+        number = f"{code[:2]}{int(code[2:-2]):07d}"
+    return int(number) % 97 == int(code[-2:]) or int(code[:-2]) % 97 == int(code[-2:])
+
+
+def _is_old_date(text):
+    year = int(text[:4]) if text[:4].isdigit() else int(text[-4:])
+    return BIRTH_MIN_AGE <= date.today().year - year <= BIRTH_MAX_AGE
+
+
+def _is_plate(text):
+    return text[-3:] not in UNITS
+
+
 def _is_cif(text):
     code = _compact(text)
     digits = [int(char) for char in code[1:8]]
@@ -79,8 +139,20 @@ IDENTIFIERS = (
     ("CARD", CARD_RE, _is_card),
     ("VAT", NIF_RE, _is_nif),
     ("VAT", CIF_RE, _is_cif),
+    ("SSN", SSN_RE, _is_ssn),
+    ("PLATE", PLATE_RE, _is_plate),
+    ("PLATE", LOWER_PLATE_RE, None),
+    ("PASSPORT", PASSPORT_RE, None),
+    ("PASSPORT", DOCUMENT_RE, None),
+    ("BIRTH_DATE", DATE_RE, _is_old_date),
+    ("IP", IP_RE, None),
     ("PHONE", PHONE_RE, None),
 )
+
+LONG_KINDS = ("IBAN", "CARD")
+LONG_MIN_LENGTH = 13
+# Nobody writes them one digit at a time, and trying every part would be slow.
+LONG_MAX_WORDS = 8
 
 # -- Names ----------------------------------------------------------------
 
@@ -89,15 +161,39 @@ _CAPITAL = r"[^\W\d_a-zà-öø-ÿ][\w'’-]*"
 _SPACE = r"[^\S\n]+"
 _LINK = rf"(?:(?:de|del|la|las|los|y|e|van|von|da|dos){_SPACE})"
 NAME_SEQUENCE_RE = re.compile(rf"\b{_CAPITAL}(?:{_SPACE}{_LINK}{{0,2}}{_CAPITAL})*")
+# Not "y", which would join the names of two people.
+NEXT_NAME_RE = re.compile(
+    rf"{_SPACE}(?:(?:de|del|la|las|los|van|von|da|dos|ben|el|al){_SPACE}){{0,2}}"
+    rf"({_CAPITAL})"
+)
 # Words of a name, from its given name or title on.
 NAME_MAX_WORDS = 6
 # Words of the registered names looked for in texts.
 CANDIDATE_MAX_WORDS = 5
 WORD_RE = re.compile(r"\w[\w'’.&-]*")
-_TITLE = r"(?:sr|sra|srta|don|doña|d|dña|dr|dra|mr|mrs|ms|miss)\.?"
+_TITLE = (
+    r"(?:sr|sra|srta|señor|señora|señorita|senyor|senyora|don|doña|d|dña|dr|dra"
+    r"|doctor|doctora|mr|mrs|ms|miss)\.?"
+)
 TITLE_RE = re.compile(_TITLE, re.IGNORECASE)
 AFTER_TITLE_RE = re.compile(rf"\b{_TITLE}{_SPACE}\Z", re.IGNORECASE)
-TITLE_MAX_LENGTH = 8
+TITLE_MAX_LENGTH = 11
+# What is usually followed by the name of somebody.
+CUE_RE = re.compile(
+    r"\b(?:soy|me\s+llamo|mi\s+nombre\s+es|se\s+llama|dice\s+llamarse|de\s+parte\s+de"
+    r"|preguntar?\s+por|firmado:?|fdo\.?:?|att\.?:?|my\s+name\s+is|dear|sóc|em\s+dic"
+    r"|estimad[oa]|querid[oa]|apreciad[oa])"
+    r"[ ,]*(?:(?:el|la|en|na)\s+)?\Z",
+    re.IGNORECASE,
+)
+CUE_MAX_LENGTH = 30
+CLOSING_RE = re.compile(
+    r"\b(?:saludos?|gracias|gràcies|salutacions|atentamente|atte|cordialmente"
+    r"|abrazos?|besos|bss|regards|thanks|cheers|sincerely)\b[^\n]{0,20}\n\s*\Z",
+    re.IGNORECASE,
+)
+CLOSING_MAX_LENGTH = 60
+SIGNATURE_END_RE = re.compile(r"[ \t.]*(?:\n|\Z)")
 # Only names that are not also common words or places (Rosa, Victoria...).
 GIVEN_NAMES = frozenset(
     """
@@ -184,6 +280,32 @@ def detect_identifiers(text):
         for match in regex.finditer(text):
             if is_valid is None or is_valid(match[0]):
                 yield match.start(), match.end(), kind
+            elif kind in LONG_KINDS:
+                found = _valid_part(match, kind, is_valid)
+                if found:
+                    yield *found, kind
+
+
+def _valid_part(match, kind, is_valid):
+    """Return the position of the longest valid part of a match, if any.
+
+    Long identifiers may have matched together with the words next to them, such as
+    the expiry date of a card.
+    """
+    words = [word.span() for word in re.finditer(r"[^ -]+", match[0])]
+    if len(words) > LONG_MAX_WORDS:
+        return None
+    parts = [
+        (words[first][0], words[last - 1][1])
+        for first, last in combinations(range(len(words) + 1), 2)
+        # An IBAN starts with its country, which the match already does.
+        if not first or kind != "IBAN"
+    ]
+    for start, end in sorted(parts, key=lambda part: part[0] - part[1]):
+        size = len(_compact(match[0][start:end]))
+        if size >= LONG_MIN_LENGTH and is_valid(match[0][start:end]):
+            return match.start() + start, match.start() + end
+    return None
 
 
 def detect_names(text):
@@ -194,8 +316,46 @@ def detect_names(text):
             (match.start() + word.start(), match.start() + word.end(), word[0])
             for word in re.finditer(r"\S+", match[0])
         ]
-        for first, last in _name_ranges(words, bool(AFTER_TITLE_RE.search(before))):
+        is_announced = bool(AFTER_TITLE_RE.search(before)) or (
+            fold(words[0][2]) not in GENERIC_WORDS and _is_announced(text, match)
+        )
+        for first, last in _name_ranges(words, is_announced):
             yield words[first][0], words[last][1], "PERSON"
+
+
+def _is_announced(text, match):
+    """Return whether what precedes some words says that they are a name."""
+    start = match.start()
+    if CUE_RE.search(text[max(start - CUE_MAX_LENGTH, 0) : start]):
+        return True
+    return bool(
+        SIGNATURE_END_RE.match(text, match.end())
+        and CLOSING_RE.search(text[max(start - CLOSING_MAX_LENGTH, 0) : start])
+    )
+
+
+def extend_name(text, start, end):
+    """Return the whole name of which a part was found.
+
+    Models may leave out a surname they have never seen, or half of a word.
+    """
+    while start and _is_name_char(text[start - 1]) and _is_name_char(text[start]):
+        start -= 1
+    while end < len(text) and _is_name_char(text[end - 1]) and _is_name_char(text[end]):
+        end += 1
+    # Among capitals, nothing tells the next word from a surname.
+    if text[start:end].isupper() or not any(c.isupper() for c in text[start:end]):
+        return start, end
+    for _position in range(NAME_MAX_WORDS - len(text[start:end].split())):
+        match = NEXT_NAME_RE.match(text, end)
+        if not match or match[1].isupper() or fold(match[1]) in GENERIC_WORDS:
+            break
+        end = match.end()
+    return start, end
+
+
+def _is_name_char(char):
+    return char.isalpha() or char in "'’-"
 
 
 def _name_ranges(words, follows_title):

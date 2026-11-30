@@ -70,7 +70,10 @@ Key capabilities
   sensitive values inside unmasked text/HTML fields.
 - **Extended detection**: partial names, typos, common nicknames,
   contacts mentioned anywhere, and well-formed emails, phones, IBANs,
-  cards and Spanish VAT numbers of people who are not registered.
+  cards, IP addresses and Spanish VAT, social security and plate numbers
+  of people who are not registered. Credentials and health data are
+  found by the words around them, and a name that is detected once is
+  found everywhere.
   Homonyms are told apart by context; when that is not possible, the
   token does not claim who it is.
 - **Exact restoration**: each way of writing a value has its own variant

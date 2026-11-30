@@ -109,6 +109,15 @@ class TestAiPrivacyPreview(TransactionCase):
         models_list = self.Engine.get_preview_models()
         self.assertIn("res.partner", {item["model"] for item in models_list})
 
+    def test_preview_labels_are_translated(self):
+        self.env["res.lang"]._activate_lang("es_ES")
+        self.f_email.with_context(lang="es_ES").field_description = "Correo"
+        data = self.Engine.with_context(lang="es_ES").get_preview_data(
+            "res.partner", self.partner.id
+        )
+        labels = {field["name"]: field["label"] for field in data["fields"]}
+        self.assertEqual(labels["email"], "Correo")
+
     def test_preview_blank_is_empty(self):
         for value in (" ", "\n\n  \n", "\N{NO-BREAK SPACE}"):
             self.assertEqual(self.Engine._format_preview_value(value), "")

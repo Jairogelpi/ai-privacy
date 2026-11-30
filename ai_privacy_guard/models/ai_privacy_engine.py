@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from odoo import api, models
 from odoo.exceptions import AccessError, UserError
 
+from ..tools.context_entities import detect_in_context
 from ..tools.entities import detect_identifiers, detect_names, name_candidates
 from ..tools.field_types import (
     DATE_TYPES,
@@ -393,6 +394,7 @@ class AiPrivacyEngine(models.AbstractModel):
         underscores.
         """
         yield from detect_identifiers(text)
+        yield from detect_in_context(text)
         yield from detect_names(text)
 
     @api.model
@@ -410,7 +412,7 @@ class AiPrivacyEngine(models.AbstractModel):
         self._register_terms(run)
         texts = run.extended_texts()
         entities = dict(zip(texts, self._detect_entities_batch(texts), strict=True))
-        run.scrub(lambda text: entities.get(text, ()))
+        run.scrub(entities)
 
     # ------------------------------------------------------------------
     # Record sanitization

@@ -139,6 +139,7 @@ msgid "Action Count"
 msgstr "Número de acciones"
 
 #. module: ai_privacy_guard
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard.ai_privacy_audit_view_kanban
 #: model_terms:ir.ui.view,arch_db:ai_privacy_guard.ai_privacy_audit_view_list
 msgid "Actions"
 msgstr "Acciones"
@@ -653,6 +654,7 @@ msgid "Record not found."
 msgstr "No se ha encontrado el registro."
 
 #. module: ai_privacy_guard
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard.ai_privacy_audit_view_kanban
 #: model_terms:ir.ui.view,arch_db:ai_privacy_guard.ai_privacy_audit_view_list
 msgid "Records"
 msgstr "Registros"
@@ -936,3 +938,8 @@ msgstr "minutos"
 #: code:addons/ai_privacy_guard/static/src/components/privacy_preview/privacy_preview.xml:0
 msgid "not sent"
 msgstr "no enviado"
+
+#. module: ai_privacy_guard
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard.ai_privacy_policy_view_kanban
+msgid "Rules"
+msgstr "Reglas"
