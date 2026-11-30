@@ -11,7 +11,7 @@ import re
 import sys
 from collections import Counter
 
-TOKEN_RE = re.compile(r"\[[A-Z]+_\d+(?:_[A-Z]+)?\]|\[REDACTED\]")
+TOKEN_RE = re.compile(r"\[[A-Z][A-Z_]*_\d+(?:_[A-Z]+)?\]|\[REDACTED\]")
 WORD_RE = re.compile(r"\w+")
 NAMES = ("PERSON", "ADDRESS", "HEALTH", "EMAIL", "USERNAME")
 
