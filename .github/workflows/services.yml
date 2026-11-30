@@ -1,0 +1,64 @@
+name: Services
+
+on:
+  push:
+    branches: ["19.0"]
+  pull_request:
+    paths:
+      - "ai_privacy_guard/**"
+      - "ai_privacy_guard_ner/**"
+      - "benchmark/**"
+      - "llm_service/**"
+      - "ner_service/**"
+      - "docker-compose.*.yml"
+      - ".github/workflows/services.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    name: Detection benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 benchmark/build.py
+      - name: Start the NER service with the real model
+        run: docker compose -f docker-compose.ner.yml up -d --build --wait --wait-timeout 300
+      - name: Install the modules
+        run: |
+          docker compose -f docker-compose.test.yml run -d --name odoo odoo sleep infinity
+          docker network connect ai-privacy-ner odoo
+          docker exec odoo /entrypoint.sh odoo             --addons-path=/mnt/extra-addons,/usr/lib/python3/dist-packages/odoo/addons             -d benchmark -i ai_privacy_guard_ner --stop-after-init --no-http
+      - name: Sanitize the corpus
+        run: |
+          {
+            echo 'env["ir.config_parameter"].set_param("ai_privacy_guard_ner.url", "http://ner:8000")'
+            cat benchmark/run.py
+          } | docker exec -i odoo /entrypoint.sh odoo shell -d benchmark --no-http             --addons-path=/mnt/extra-addons,/usr/lib/python3/dist-packages/odoo/addons             --log-level=error > output.txt
+      - name: Score
+        run: |
+          set -o pipefail
+          { echo '```'; python3 benchmark/score.py output.txt 0.97; } | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - if: failure()
+        run: docker compose -f docker-compose.ner.yml logs
+
+  llm:
+    name: Local AI
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build it with a small model
+        run: docker build --build-arg MODEL=qwen2.5:0.5b -t llm llm_service
+      - name: Ask it without Internet, as an ordinary user
+        run: |
+          docker network create --internal llm
+          docker run -d --name llm --network llm --cap-drop ALL --security-opt no-new-privileges llm
+          test "$(docker exec llm id -u)" != 0
+          for _ in $(seq 30); do docker exec llm ollama list && break; sleep 1; done
+          timeout 300 docker exec llm ollama run qwen2.5:0.5b "Say hello" | tee answer.txt
+          test -s answer.txt

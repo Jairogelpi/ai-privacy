@@ -1,4 +1,6 @@
-"""Score the output of run.py: ``python benchmark/score.py output.txt``.
+"""Score the output of run.py: ``python benchmark/score.py output.txt [minimum]``.
+
+It fails if less than the minimum, e.g. 0.97, is hidden.
 
 A value counts as leaked if any of its significant words is still readable.
 """
@@ -54,9 +56,12 @@ def main():
     for kind, count in sorted(total.items()):
         print(f"{kind:12}{count - leaked[kind]:4} / {count}")
     count = total.total()
-    print(f"hidden: {(count - leaked.total()) / count:.1%} of {count}")
+    hidden_rate = (count - leaked.total()) / count
+    print(f"hidden: {hidden_rate:.1%} of {count}")
     print(f"ordinary words altered: {altered / words:.1%}")
     print(f"exact round trips: {exact} / {len(corpus)}")
+    if len(sys.argv) > 2 and hidden_rate < float(sys.argv[2]):
+        sys.exit("Below the minimum")
 
 
 if __name__ == "__main__":
