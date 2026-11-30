@@ -47,7 +47,9 @@ def main():
         for start, end, kind in item["spans"]:
             personal.update(range(start, end))
             total[kind] += 1
-            leaked[kind] += is_leaked(text, start, end, kind, hidden)
+            if is_leaked(text, start, end, kind, hidden):
+                leaked[kind] += 1
+                print(f"missed {kind}: {text[start:end]!r} in {row['outbound']!r}")
         for match in re.finditer(r"\w{3,}", text):
             positions = set(range(*match.span()))
             if not positions & personal:
