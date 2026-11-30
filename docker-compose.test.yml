@@ -32,12 +32,12 @@ services:
       USER: odoo
       PASSWORD: odoo
     volumes:
-      - ./:/mnt/extra-addons:ro
+      - ${ADDONS_DIR:-./}:/mnt/extra-addons:ro
     command: >
       odoo
       --addons-path=/mnt/extra-addons,/usr/lib/python3/dist-packages/odoo/addons
       -d aipg_test
-      -i ai_privacy_guard,ai_privacy_guard_ner,ai_privacy_guard_assistant
+      -i ${MODULES:-ai_privacy_guard,ai_privacy_guard_ner,ai_privacy_guard_assistant}
       --test-enable
       --test-tags /ai_privacy_guard,/ai_privacy_guard_ner,/ai_privacy_guard_assistant
       --stop-after-init

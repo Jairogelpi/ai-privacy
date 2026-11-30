@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a vulnerability or a leak
+    url: https://github.com/jairogelpi/ai-privacy/security/advisories/new
+    about: In private, please.

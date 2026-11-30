@@ -1,36 +1,94 @@
 # AI Privacy Guard for Odoo 19
 
-Odoo 19 (Community) addon following OCA conventions to block, redact, scale, generalize, or reversibly pseudonymize sensitive model fields before sending payloads to AI/LLM providers or MCP servers.
+[![CI](https://github.com/jairogelpi/ai-privacy/actions/workflows/ci.yml/badge.svg?branch=19.0)](https://github.com/jairogelpi/ai-privacy/actions/workflows/ci.yml)
+[![Security](https://github.com/jairogelpi/ai-privacy/actions/workflows/security.yml/badge.svg?branch=19.0)](https://github.com/jairogelpi/ai-privacy/actions/workflows/security.yml)
+[![Release](https://img.shields.io/github/v/release/jairogelpi/ai-privacy)](https://github.com/jairogelpi/ai-privacy/releases)
+[![Odoo 19.0](https://img.shields.io/badge/Odoo-19.0-714B67)](https://www.odoo.com)
+[![License: AGPL-3](https://img.shields.io/badge/license-AGPL--3-blue)](LICENSE)
+[![Maturity: Alpha](https://img.shields.io/badge/maturity-Alpha-red)](https://odoo-community.org/page/development-status)
 
-> **Important (GDPR):** Pseudonymized data remains personal data under GDPR Recital 26. This module provides technical privacy-by-design and security controls (GDPR Articles 25 and 32), not anonymization or a legal compliance guarantee.
+**Use any AI with the data of Odoo without giving it your customers' personal data.**
+The provider only sees tokens; the user reads the answer with the real names.
 
-See [ai_privacy_guard/readme/DESCRIPTION.md](ai_privacy_guard/readme/DESCRIPTION.md) for full module documentation.
+🇪🇸 [Léelo en español](README.es.md)
 
-## Live Preview
+![A question answered with the real names, while the AI only received tokens](docs/images/ask.png)
 
-Open **AI Privacy → Live Preview** (or click **Test AI Privacy** on any policy form) to compare raw Odoo record fields side by side with the sanitized JSON payload and simulate response restoration in real time.
+## How it works
 
-<!-- ![Live Preview](docs/live_preview.gif) -->
+```mermaid
+flowchart LR
+    U([User]) -->|question| E
+    subgraph Odoo["Your Odoo"]
+        R[(Record)] --> E["Privacy engine<br/>policies · rules · access rights"]
+        E <-->|texts| N["NER model<br/>self-hosted, no Internet"]
+        E <--> S[("Encrypted session<br/>token ↔ value")]
+        E --> A[(Audit log<br/>no values)]
+    end
+    E -->|"Call [PERSON_01] at [PHONE_01]"| L[[AI provider]]
+    L -->|"[PERSON_01] wants a discount"| E
+    E -->|"Aitziber wants a discount"| U
+```
 
-## Running the Interactive Demo
+1. **Policies** say what to do with each field: allow, block, redact, pseudonymize, scale
+   or generalize.
+2. **Free text** is scrubbed of everything the session knows, and of what rules and a
+   self-hosted language model detect.
+3. The **answer** is restored with the access rights of whoever asks.
+
+## Modules
+
+| Module | What it does |
+|---|---|
+| [`ai_privacy_guard`](ai_privacy_guard) | Policies, engine, encrypted sessions, audit log, Live Preview |
+| [`ai_privacy_guard_ner`](ai_privacy_guard_ner) | Entity recognition with a self-hosted model (GLiNER, or any Presidio-compatible service). If it fails, nothing is sent |
+| [`ai_privacy_guard_assistant`](ai_privacy_guard_assistant) | "Ask the AI" about a record, with any provider that has the chat API of OpenAI |
+
+## Does it work?
+
+| Free text of people who are *not* registered in Odoo | Hidden |
+|---|---|
+| Unseen corpus: 85 texts, 375 entities | **98.4 %** |
+| Ordinary words altered | 2.8 % |
+
+The method, the scripts and the limits are in [`benchmark`](benchmark). It is not 100 %,
+and no detector is: block the fields where a leak is not acceptable.
+
+## Try it
 
 ```bash
 docker compose -f docker-compose.dev.yml up
 ```
 
-Then open `http://localhost:8069` and sign in with `admin` / `admin`.
+Open <http://localhost:8069> (`admin` / `admin`) and go to **AI Privacy → Live Preview**:
 
-## Running Tests with Docker
+![Live Preview: real data next to what is sent](docs/images/preview.png)
 
-```bash
-docker compose -f docker-compose.test.yml run --rm odoo
-docker compose -f docker-compose.test.yml down -v
+## Use it from your own module
+
+```python
+engine = env["ai.privacy.engine"]
+result = engine.sanitize_records(partners, ["name", "email", "comment"])
+reply = your_llm(result["records"])
+answer = engine.restore_response(reply, result["session_key"])
 ```
 
-## AI entity recognition (optional)
+## Engineering
 
-`ai_privacy_guard_ner` adds a self-hosted language model ([GLiNER](https://github.com/urchade/GLiNER)) that finds the personal data rules cannot. See its [README](ai_privacy_guard_ner/README.rst).
+* **Tests**: 136, in Python and JavaScript (Hoot, in Chrome), including fuzzing and
+  hostile inputs. Run them with `docker compose -f docker-compose.test.yml run --rm odoo`.
+* **CI**: lint (ruff, pylint-odoo), tests of the core alone and of every module, upgrade
+  from the previous release, secret scan, CodeQL and Trivy.
+* **CD**: each tag publishes the modules and the NER image, with build provenance.
+* **Docs**: [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT_MODEL.md),
+  [changelog](CHANGELOG.md), [contributing](CONTRIBUTING.md), [security](SECURITY.md).
 
-## Assistant (optional)
+## Legal notice
 
-`ai_privacy_guard_assistant` lets users ask an AI about a record. The provider only sees tokens; the answer is read with the real names. See its [README](ai_privacy_guard_assistant/README.rst).
+Pseudonymized data is still personal data (GDPR, Recital 26). This is a technical
+safeguard (Articles 25 and 32): it is not anonymization, nor does it guarantee
+compliance by itself. The project is in alpha and has had no external audit.
+
+## Author
+
+[Jairo Gelpi](https://github.com/jairogelpi) · AGPL-3.0 or later

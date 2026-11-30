@@ -1,0 +1,32 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste real personal data.** If data leaks to the AI provider, report it
+        [in private](https://github.com/jairogelpi/ai-privacy/security/advisories/new).
+  - type: dropdown
+    attributes:
+      label: Module
+      options: [ai_privacy_guard, ai_privacy_guard_ner, ai_privacy_guard_assistant, ner_service]
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Version
+      placeholder: 19.0.1.5.0
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+      description: With made-up data.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Expected and actual result
+    validations:
+      required: true
