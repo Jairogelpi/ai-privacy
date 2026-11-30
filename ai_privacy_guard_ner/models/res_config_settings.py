@@ -12,7 +12,7 @@ PARAM_MIN_SCORE = "ai_privacy_guard_ner.min_score"
 PARAM_TIMEOUT = "ai_privacy_guard_ner.timeout"
 PARAM_FAILURE = "ai_privacy_guard_ner.failure"
 DEFAULT_LANGUAGE = "es"
-DEFAULT_MIN_SCORE = 0.5
+DEFAULT_MIN_SCORE = 0.2
 DEFAULT_TIMEOUT = 120
 
 

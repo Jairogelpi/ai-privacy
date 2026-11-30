@@ -10,11 +10,11 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.tests import TransactionCase, tagged
 from odoo.tools import mute_logger
 
-from ..tools.generic_people import is_generic
+from ..tools.generic_people import trim_generic
 
 POST = "requests.Session.post"
 LOGGER = "odoo.addons.ai_privacy_guard_ner.models.ai_privacy_engine"
-NAMES = {"aitziber": "PERSON", "migraine": "health condition"}
+NAMES = {"aitziber": "PERSON", "zorgle": "health condition"}
 
 
 def _answer(texts):
@@ -102,23 +102,30 @@ class TestNer(TransactionCase):
         self.assertFalse(sessions[0].trust_env)
 
     def test_invalid_kind(self):
-        self.partner.comment = "has a migraine"
+        self.partner.comment = "has a zorgle"
         with patch(POST, side_effect=_post):
             row = self._sanitize()["records"][0]
         self.assertEqual(row["comment"], "has a [ENTITY_01]")
 
     def test_generic_people(self):
         for text, expected in (
-            ("el cliente", True),
-            ("Who is the director", True),
-            ("La Señora", True),
-            ("el cliente rosa", False),
-            ("Rosa", False),
-            ("director Sun", False),
-            ("...", False),
+            ("el cliente", ""),
+            ("Who is the director", ""),
+            ("La Señora", ""),
+            ("...", ""),
+            ("Rosa", "Rosa"),
+            ("el cliente rosa", "rosa"),
+            ("Baja de Yassine", "Yassine"),
+            ("rosa la modista", "rosa"),
+            ("director Sun", "Sun"),
+            ("Le Thi", "Le Thi"),
+            ("nina aranda", "nina aranda"),
+            # Some generic words are surnames too.
+            ("Ana Primo", "Ana Primo"),
         ):
             with self.subTest(text=text):
-                self.assertEqual(is_generic(text), expected)
+                start, end = trim_generic(text, 0, len(text))
+                self.assertEqual(text[start:end], expected)
 
     def test_generic_people_are_kept(self):
         self.partner.comment = "ask the customer, aitziber"
