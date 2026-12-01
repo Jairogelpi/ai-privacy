@@ -204,6 +204,7 @@ class TestOdoo20AiBridge(TransactionCase):
         tool = self.env["ir.actions.server"].create(
             {
                 "name": "Privacy Search Tool 20",
+                "ai_tool_name": "privacy_search_tool_20",
                 "model_id": self.env["ir.model"]._get_id("ai.tool"),
                 "state": "code",
                 "use_in_ai": True,
@@ -360,9 +361,10 @@ class TestOdoo20AiBridge(TransactionCase):
         )
         captured = []
 
-        def fake_schema(url, headers=None, json=None, timeout=None):
-            captured.append({"url": url, "headers": headers, "body": json})
-            tok = _last_partner_token(json["messages"][1:])
+        def fake_schema(url, headers=None, timeout=None, **kwargs):
+            body = kwargs.get("json")
+            captured.append({"url": url, "headers": headers, "body": body})
+            tok = _last_partner_token(body["messages"][1:])
             return _chat_ok(
                 json.dumps(
                     {
@@ -394,6 +396,7 @@ class TestOdoo20AiBridge(TransactionCase):
         mcp_tool = self.env["ir.actions.server"].create(
             {
                 "name": "MCP Search Contacts",
+                "ai_tool_name": "mcp_search_contacts",
                 "model_id": self.env["ir.model"]._get_id("ai.tool"),
                 "state": "code",
                 "use_in_ai": True,

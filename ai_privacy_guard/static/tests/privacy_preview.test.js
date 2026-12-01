@@ -1,6 +1,6 @@
 import { expect, test } from "@odoo/hoot";
 import { click, edit, queryOne } from "@odoo/hoot-dom";
-import { animationFrame, Deferred } from "@odoo/hoot-mock";
+import { animationFrame } from "@odoo/hoot-mock";
 import { PrivacyPreview } from "@ai_privacy_guard/components/privacy_preview/privacy_preview";
 import {
     contains,
@@ -110,7 +110,7 @@ test("restores a reply with every token of the payload", async () => {
 });
 
 test("ignores the answer for a record no longer selected", async () => {
-    const slow = new Deferred();
+    const { promise: slow, resolve: resolveSlow } = Promise.withResolvers();
     onRpc("ai.privacy.engine", "get_preview_data", async ({ args }) => {
         if (args[1] === 1) {
             await slow;
@@ -123,7 +123,7 @@ test("ignores the answer for a record no longer selected", async () => {
     await contains(".o_record_selector input").edit("Bob", { confirm: false });
     await contains(".o-autocomplete--dropdown-item:contains(Bob)").click();
     await animationFrame();
-    slow.resolve();
+    resolveSlow();
     await animationFrame();
     expect(".o_aipg_split .card-header:first").toHaveText("Odoo (real data) — Bob");
 });

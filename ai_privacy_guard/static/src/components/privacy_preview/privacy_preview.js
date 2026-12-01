@@ -17,11 +17,6 @@ const ACTION_META = {
 export class PrivacyPreview extends Component {
     static template = "ai_privacy_guard.PrivacyPreview";
     static components = { RecordSelector };
-    static props = {
-        action: { type: Object, optional: true },
-        actionId: { type: [Number, Boolean], optional: true },
-        "*": true,
-    };
 
     setup() {
         this.orm = useService("orm");

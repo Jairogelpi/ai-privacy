@@ -14,12 +14,38 @@ from .field_types import NUMERIC_TYPES
 # Plain text conversion turns these tags into characters that would split names.
 INLINE_TAG_RE = re.compile(r"</?(?:b|strong|i|em|u|s)(?:\s[^>]*)?/?>", re.IGNORECASE)
 
+def _convert_binary(value):
+    if isinstance(value, (bytes, bytearray)):
+        return value.decode("utf-8", errors="replace")
+    for attr in ("read_bytes", "read"):
+        reader = getattr(value, attr, None)
+        if callable(reader):
+            raw = reader()
+            return (
+                raw.decode("utf-8", errors="replace")
+                if isinstance(raw, (bytes, bytearray))
+                else str(raw)
+            )
+    if hasattr(value, "__bytes__"):
+        return bytes(value).decode("utf-8", errors="replace")
+    opener = getattr(value, "open", None)
+    if callable(opener):
+        with opener() as fh:
+            raw = fh.read()
+            return (
+                raw.decode("utf-8", errors="replace")
+                if isinstance(raw, (bytes, bytearray))
+                else str(raw)
+            )
+    return str(value)
+
+
 TRUTHY_CONVERTERS = {
     "html": lambda value: html2plaintext(INLINE_TAG_RE.sub("", value)).strip(),
     "date": fields.Date.to_string,
     "datetime": fields.Datetime.to_string,
     "many2one_reference": int,
-    "binary": lambda value: value.decode() if isinstance(value, bytes) else str(value),
+    "binary": _convert_binary,
 }
 
 
