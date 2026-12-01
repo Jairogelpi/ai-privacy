@@ -9,12 +9,12 @@
                         Inspect real Odoo fields versus the exact sanitized JSON payload sent to an AI provider.
                     </p>
                 </div>
-                <span t-if="state.loading" class="text-muted">
+                <span t-if="this.state.loading" class="text-muted">
                     <i class="fa fa-spinner fa-spin me-1"/>Sanitizing record...
                 </span>
             </div>
 
-            <div t-if="!state.models.length" class="alert alert-warning" role="alert">
+            <div t-if="!this.state.models.length" class="alert alert-warning" role="alert">
                 No active AI privacy policies found for the current company. Create or activate a policy first.
             </div>
 
@@ -26,12 +26,12 @@
                             <select
                                 id="aipg_model_select"
                                 class="form-select o_aipg_model_select"
-                                t-on-change="onModelChange"
+                                t-on-change="(ev) => this.onModelChange(ev)"
                             >
-                                <t t-foreach="state.models" t-as="m" t-key="m.model">
+                                <t t-foreach="this.state.models" t-as="m" t-key="m.model">
                                     <option
                                         t-att-value="m.model"
-                                        t-att-selected="state.model === m.model"
+                                        t-att-selected="this.state.model === m.model"
                                         t-out="m.name"
                                     />
                                 </t>
@@ -42,11 +42,11 @@
                             <span class="form-label mb-0 fw-semibold">Record</span>
                             <div class="flex-grow-1">
                                 <RecordSelector
-                                    t-if="state.model"
-                                    t-key="state.model"
-                                    resModel="state.model"
-                                    resId="state.resId"
-                                    update.bind="onRecordSelected"
+                                    t-if="this.state.model"
+                                    t-key="this.state.model"
+                                    resModel="this.state.model"
+                                    resId="this.state.resId"
+                                    update="(resId) => this.onRecordSelected(resId)"
                                     placeholder.translate="Select a record to preview..."
                                 />
                             </div>
@@ -57,7 +57,7 @@
                                 id="aipg_only_affected"
                                 class="form-check-input"
                                 type="checkbox"
-                                t-model="state.onlyAffected"
+                                t-model="this.state.onlyAffected"
                             />
                             <label class="form-check-label" for="aipg_only_affected">
                                 Only affected fields
@@ -66,13 +66,13 @@
                     </div>
                 </div>
 
-                <div t-if="!state.resId" class="alert alert-info" role="status">
+                <div t-if="!this.state.resId" class="alert alert-info" role="status">
                     Select any record above to inspect the live before/after sanitization split view.
                 </div>
 
-                <t t-if="state.data">
-                    <div t-if="actionCounters.length" class="d-flex flex-wrap gap-2 mb-3">
-                        <t t-foreach="actionCounters" t-as="counter" t-key="counter.action">
+                <t t-if="this.state.data">
+                    <div t-if="this.actionCounters.length" class="d-flex flex-wrap gap-2 mb-3">
+                        <t t-foreach="this.actionCounters" t-as="counter" t-key="counter.action">
                             <span t-att-class="'badge rounded-pill fs-6 ' + counter.cls">
                                 <t t-out="counter.label"/>: <t t-out="counter.count"/>
                             </span>
@@ -82,7 +82,7 @@
                     <div class="o_aipg_split mb-3">
                         <div class="card">
                             <div class="card-header fw-semibold">
-                                Odoo (real data) — <t t-out="state.data.record_name"/>
+                                Odoo (real data) — <t t-out="this.state.data.record_name"/>
                             </div>
                             <div class="table-responsive">
                                 <table class="table table-sm table-striped mb-0">
@@ -93,7 +93,7 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <tr t-foreach="visibleFields" t-as="f" t-key="f.name">
+                                        <tr t-foreach="this.visibleFields" t-as="f" t-key="f.name">
                                             <td class="text-nowrap">
                                                 <div class="fw-semibold" t-out="f.label"/>
                                                 <small class="text-muted" t-out="f.name"/>
@@ -121,13 +121,13 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <tr t-foreach="visibleFields" t-as="f" t-key="f.name">
+                                        <tr t-foreach="this.visibleFields" t-as="f" t-key="f.name">
                                             <td class="text-nowrap">
                                                 <div class="fw-semibold" t-out="f.label"/>
                                                 <span
                                                     t-if="f.action"
-                                                    t-att-class="'badge ' + actionMeta(f.action).cls"
-                                                    t-out="actionMeta(f.action).label"
+                                                    t-att-class="'badge ' + this.actionMeta(f.action).cls"
+                                                    t-out="this.actionMeta(f.action).label"
                                                 />
                                             </td>
                                             <td class="o_aipg_val">
@@ -146,7 +146,7 @@
                             </div>
                             <div class="card-body border-top">
                                 <div class="small fw-semibold text-muted mb-1">Exact JSON payload</div>
-                                <pre class="o_aipg_json p-2 rounded mb-0"><t t-out="payloadJson"/></pre>
+                                <pre class="o_aipg_json p-2 rounded mb-0"><t t-out="this.payloadJson"/></pre>
                             </div>
                         </div>
                     </div>
@@ -163,21 +163,21 @@
                                 id="aipg_reply_box"
                                 class="form-control mb-2"
                                 rows="2"
-                                t-model="state.reply"
+                                t-model="this.state.reply"
                             />
                             <button
                                 type="button"
                                 class="btn btn-primary"
-                                t-on-click="onRestore"
+                                t-on-click="() => this.onRestore()"
                             >
                                 Restore response
                             </button>
                             <div
-                                t-if="state.restored !== false"
+                                t-if="this.state.restored !== false"
                                 class="alert alert-success mt-3 mb-0 o_aipg_restored_box"
                             >
                                 <div class="small fw-semibold mb-1">Restored output for Odoo user</div>
-                                <div t-out="state.restored"/>
+                                <div t-out="this.state.restored"/>
                             </div>
                         </div>
                     </div>

@@ -364,9 +364,8 @@ class TestOdoo20AiBridge(TransactionCase):
         def fake_schema(url, headers=None, timeout=None, **kwargs):
             body = kwargs.get("json")
             captured.append({"url": url, "headers": headers, "body": body})
-            match = re.search(
-                r"Resume (\[PARTNER_\d+\])", json.dumps(body, ensure_ascii=False)
-            )
+            user_msg = body["messages"][-1]["content"]
+            match = re.search(r'"name":\s*"(\[PARTNER_\d+\])"', user_msg)
             tok = match.group(1) if match else _last_partner_token(body["messages"][1:])
             return _chat_ok(
                 json.dumps(
