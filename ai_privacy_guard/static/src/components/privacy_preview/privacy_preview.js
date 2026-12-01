@@ -1,4 +1,4 @@
-import { Component, onWillStart, useState } from "@odoo/owl";
+import { Component, onWillStart, proxy, useProps } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { RecordSelector } from "@web/core/record_selectors/record_selector";
 import { KeepLast } from "@web/core/utils/concurrency";
@@ -17,12 +17,13 @@ const ACTION_META = {
 export class PrivacyPreview extends Component {
     static template = "ai_privacy_guard.PrivacyPreview";
     static components = { RecordSelector };
+    props = useProps();
 
     setup() {
         this.orm = useService("orm");
         // Ignore the answer for a record that is no longer the selected one.
         this.keepLast = new KeepLast();
-        this.state = useState({
+        this.state = proxy({
             models: [],
             model: false,
             resId: false,

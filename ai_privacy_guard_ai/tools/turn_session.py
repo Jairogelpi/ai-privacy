@@ -58,9 +58,11 @@ class TurnState:
         self,
         session_key: str | None = None,
         context_source: str = CONTEXT_SOURCE_AI,
+        is_scoped: bool = False,
     ):
         self.session_key: str | None = session_key
         self.context_source: str = context_source
+        self.is_scoped: bool = is_scoped
         self._actor_seeded: bool = False
 
     def _session_alive(self, env) -> bool:
@@ -169,7 +171,8 @@ def _turn_map(env) -> dict:
 
 
 def has_active_turn(env) -> bool:
-    return _cursor_key(env) in _turn_map(env)
+    turn = _turn_map(env).get(_cursor_key(env))
+    return bool(turn and turn.is_scoped)
 
 
 def get_or_create_turn(env, context_source: str = CONTEXT_SOURCE_AI):
@@ -179,7 +182,7 @@ def get_or_create_turn(env, context_source: str = CONTEXT_SOURCE_AI):
     turn = turns.get(key)
     if turn is not None:
         return turn, False
-    turn = TurnState(context_source=context_source)
+    turn = TurnState(context_source=context_source, is_scoped=False)
     turns[key] = turn
     return turn, True
 
@@ -194,10 +197,23 @@ def privacy_turn(env, context_source: str = CONTEXT_SOURCE_AI):
     key = _cursor_key(env)
     turns = _turn_map(env)
     existing = turns.get(key)
-    if existing is not None:
+    if existing is not None and existing.is_scoped:
         yield existing
         return
-    turn = TurnState(context_source=context_source)
+    inherited_key = (
+        existing.session_key
+        if (
+            existing is not None
+            and existing.context_source == context_source
+            and existing._session_alive(env)
+        )
+        else None
+    )
+    turn = TurnState(
+        session_key=inherited_key, context_source=context_source, is_scoped=True
+    )
+    if inherited_key:
+        turn._actor_seeded = existing._actor_seeded
     turns[key] = turn
     try:
         yield turn
@@ -212,12 +228,14 @@ def scoped_privacy_turn(env, scope_key: str, context_source: str = CONTEXT_SOURC
     key = _cursor_key(env)
     turns = _turn_map(env)
     existing = turns.get(key)
-    if existing is not None:
+    if existing is not None and existing.is_scoped:
         yield existing
         return
     dbname = env.cr.dbname
     saved_key = _ram_get(dbname, scope_key)
-    turn = TurnState(session_key=saved_key, context_source=context_source)
+    turn = TurnState(
+        session_key=saved_key, context_source=context_source, is_scoped=True
+    )
     turns[key] = turn
     try:
         yield turn
