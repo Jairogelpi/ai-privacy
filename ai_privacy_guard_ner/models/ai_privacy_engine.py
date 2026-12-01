@@ -31,7 +31,7 @@ class AiPrivacyEngine(models.AbstractModel):
     def _detect_entities_batch(self, texts):
         result = super()._detect_entities_batch(texts)
         params = self.env["ir.config_parameter"].sudo()
-        url = params.get_param(PARAM_URL)
+        url = params.get_str(PARAM_URL)
         # Codes, languages... are not worth the time it takes to analyze them.
         positions = [i for i, text in enumerate(texts) if len(text.split()) > 1]
         if not url or not positions:
@@ -40,12 +40,14 @@ class AiPrivacyEngine(models.AbstractModel):
             found = analyze(
                 url,
                 [texts[position] for position in positions],
-                language=params.get_param(PARAM_LANGUAGE) or DEFAULT_LANGUAGE,
-                min_score=float(params.get_param(PARAM_MIN_SCORE, DEFAULT_MIN_SCORE)),
+                language=params.get_str(PARAM_LANGUAGE) or DEFAULT_LANGUAGE,
+                min_score=float(
+                    params.get_str(PARAM_MIN_SCORE) or DEFAULT_MIN_SCORE
+                ),
                 timeout=get_positive_int(self.env, PARAM_TIMEOUT, DEFAULT_TIMEOUT),
             )
         except NerError as err:
-            if params.get_param(PARAM_FAILURE) != "rules":
+            if params.get_str(PARAM_FAILURE) != "rules":
                 raise UserError(
                     self.env._(
                         "Nothing was sent: the entity recognition service could not "

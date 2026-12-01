@@ -20,7 +20,7 @@
     </record>
 
     <record id="demo_bank_acme" model="res.partner.bank">
-        <field name="acc_number">ES9121000418450200051332</field>
+        <field name="account_number">ES9121000418450200051332</field>
         <field name="partner_id" ref="demo_partner_acme"/>
     </record>
 </odoo>

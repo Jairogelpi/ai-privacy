@@ -1,3 +1,0 @@
-id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_ai_privacy_llm_model_manager,ai.privacy.llm.model.manager,model_ai_privacy_llm_model,ai_privacy_guard.group_ai_privacy_manager,1,1,1,1
-access_ai_privacy_llm_model_user,ai.privacy.llm.model.user,model_ai_privacy_llm_model,base.group_user,1,0,0,0

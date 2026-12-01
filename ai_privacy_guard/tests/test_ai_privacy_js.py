@@ -1,18 +1,21 @@
 # Copyright 2026 jairogelpi
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl-3.0).
 
-from odoo.tests import no_retry, tagged
+from odoo.tests import HttpCase, no_retry, tagged
 
-from odoo.addons.web.tests.test_js import HOOTCommon, unit_test_error_checker
+try:
+    from odoo.addons.web.tests.test_js import unit_test_error_checker
+except ImportError:
+    unit_test_error_checker = None
 
 
 @tagged("post_install", "-at_install")
-class TestAiPrivacyJs(HOOTCommon):
+class TestAiPrivacyJs(HttpCase):
     @no_retry
     def test_privacy_preview(self):
-        suite = self._generate_hash("@ai_privacy_guard")
         self.browser_js(
-            f"/web/tests?headless&loglevel=2&preset=desktop&timeout=15000&id={suite}",
+            "/web/tests?headless&loglevel=2&preset=desktop&timeout=15000"
+            "&filter=@ai_privacy_guard",
             "",
             "",
             login="admin",

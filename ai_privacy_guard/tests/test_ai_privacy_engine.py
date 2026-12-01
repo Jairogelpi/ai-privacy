@@ -13,7 +13,7 @@ class TestAiPrivacyEngine(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.env["ir.config_parameter"].sudo().set_param(
+        cls.env["ir.config_parameter"].sudo().set_str(
             "ai_privacy_guard.models_without_policy", "scrub"
         )
         cls.Policy = cls.env["ai.privacy.policy"]
@@ -258,12 +258,12 @@ class TestAiPrivacyEngine(TransactionCase):
             field_names=["name"],
         )
         # Revoke read access for internal users on company_partner.
-        self.env["ir.rule"].create(
+        self.env["ir.access"].create(
             {
                 "name": "Block test partner for internal users",
                 "model_id": self.partner_model.id,
-                "groups": [Command.link(self.env.ref("base.group_user").id)],
-                "domain_force": f"[('id', '!=', {self.company_partner.id})]",
+                "operation": "crud",
+                "domain": f"[('id', '!=', {self.company_partner.id})]",
             }
         )
         self.env.invalidate_all()
@@ -355,12 +355,12 @@ class TestAiPrivacyEngine(TransactionCase):
         self.assertEqual(res_c2["records"][0]["name"], "[REDACTED]")
 
     def test_sanitize_unreadable_record_raises_access_error(self):
-        self.env["ir.rule"].create(
+        self.env["ir.access"].create(
             {
                 "name": "Deny read on test partner",
                 "model_id": self.partner_model.id,
-                "groups": [Command.link(self.env.ref("base.group_user").id)],
-                "domain_force": f"[('id', '!=', {self.company_partner.id})]",
+                "operation": "crud",
+                "domain": f"[('id', '!=', {self.company_partner.id})]",
             }
         )
         self.env.invalidate_all()

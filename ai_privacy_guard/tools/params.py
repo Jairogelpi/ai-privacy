@@ -6,7 +6,9 @@
 
 def get_positive_int(env, key, default):
     """Return a parameter as an integer of at least 1."""
-    value = env["ir.config_parameter"].sudo().get_param(key, default)
+    value = env["ir.config_parameter"].sudo().get_str(key)
+    if not value:
+        return default
     try:
         return max(int(value), 1)
     except (TypeError, ValueError):

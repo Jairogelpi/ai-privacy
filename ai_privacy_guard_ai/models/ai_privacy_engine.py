@@ -40,7 +40,7 @@ class AiPrivacyEngine(models.AbstractModel):
     _odoo_ai_bridge_enabled = True
 
     @api.model
-    def _odoo_ai_seed_actor(self, session_key):
+    def _odoo_ai_seed_actor(self, session_key, context_source="odoo_ai"):
         """Register the current user and their partner in ``session_key``."""
         if self.env.user._is_public():
             return

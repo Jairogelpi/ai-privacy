@@ -28,8 +28,8 @@ class TestAssistant(TransactionCase):
             ("model", "some-model"),
             ("api_key", "k3y"),
         ):
-            cls.params.set_param(f"ai_privacy_guard_assistant.{name}", value)
-        cls.params.set_param("ai_privacy_guard_ner.url", "")
+            cls.params.set_str(f"ai_privacy_guard_assistant.{name}", value)
+        cls.params.set_str("ai_privacy_guard_ner.url", "")
         cls.env["ai.privacy.policy"].search([]).active = False
         get_field = cls.env["ir.model.fields"]._get
         cls.env["ai.privacy.policy"].create(
@@ -131,7 +131,7 @@ class TestAssistant(TransactionCase):
         self.assertFalse(wizard.received)
 
     def test_not_configured(self):
-        self.params.set_param("ai_privacy_guard_assistant.url", "")
+        self.params.set_str("ai_privacy_guard_assistant.url", "")
         with patch(POST) as post, self.assertRaises(UserError):
             self._wizard().action_ask()
         post.assert_not_called()

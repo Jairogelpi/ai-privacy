@@ -25,9 +25,13 @@ TECHNICAL_PREFIXES = ("message_", "activity_")
 # Models made of credentials, which no policy can make safe to send.
 FORBIDDEN_MODELS = frozenset(
     {
+        "ai.privacy.llm.model",
         "ai.privacy.session",
+        "ir.access",
         "ir.config_parameter",
         "ir.mail_server",
+        "oauth.authorization.code",
+        "oauth.client",
         "res.users.apikeys",
     }
 )

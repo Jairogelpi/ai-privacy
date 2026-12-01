@@ -121,7 +121,7 @@ class PolicyResolver:
     def sends_unprotected(self):
         """Whether models without policy can be sent, only scrubbed."""
         params = self.env["ir.config_parameter"].sudo()
-        return params.get_param(UNPROTECTED_PARAM) == "scrub"
+        return params.get_str(UNPROTECTED_PARAM) == "scrub"
 
     def is_sendable(self, model_name):
         return self.sends_unprotected or self.policy(model_name) is not None

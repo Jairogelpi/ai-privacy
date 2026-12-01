@@ -32,7 +32,7 @@ class ResConfigSettings(models.TransientModel):
         config_parameter=PARAM_MODEL,
     )
     ai_privacy_odoo_ai_custom_api_key = fields.Char(
-        string="API Key",
+        string="Custom Provider API Key",
         config_parameter=PARAM_API_KEY,
     )
     ai_privacy_odoo_ai_custom_api_mode = fields.Selection(
@@ -46,7 +46,7 @@ class ResConfigSettings(models.TransientModel):
         required=True,
     )
     ai_privacy_odoo_ai_custom_timeout = fields.Integer(
-        string="Timeout",
+        string="Custom Provider Timeout",
         config_parameter=PARAM_TIMEOUT,
         default=DEFAULT_TIMEOUT,
     )

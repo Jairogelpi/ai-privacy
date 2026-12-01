@@ -24,7 +24,7 @@ class AiPrivacyLlmModel(models.Model):
     _check_company_auto = True
 
     name = fields.Char(
-        string="Display Name",
+        string="Name",
         required=True,
         help="Name shown in Odoo AI model selectors (e.g. Groq - Llama 3.3 70B).",
     )
@@ -142,20 +142,16 @@ class AiPrivacyLlmModel(models.Model):
     def create(self, vals_list):
         records = super().create(vals_list)
         records._unset_other_defaults()
-        self.env.registry.clear_cache()
         return records
 
     def write(self, vals):
         res = super().write(vals)
         if vals.get("is_default") or vals.get("active") or "company_id" in vals:
             self._unset_other_defaults()
-        self.env.registry.clear_cache()
         return res
 
     def unlink(self):
-        res = super().unlink()
-        self.env.registry.clear_cache()
-        return res
+        return super().unlink()
 
     def to_provider_config(self) -> dict:
         self.ensure_one()
@@ -174,25 +170,16 @@ class AiPrivacyLlmModel(models.Model):
     def action_test_connection(self):
         """Send a minimal ping to verify Base URL, API key, and Model ID."""
         self.ensure_one()
-        from odoo.addons.ai.utils.llm_api_service import LLMApiService
+        from odoo.addons.ai.utils.ai_utils import get_text_from_parts
 
-        from ..tools.custom_provider import (
-            request_chat_completions,
-            request_responses_api,
-        )
+        from ..tools.custom_provider import request_custom_completion
 
         cfg = self.to_provider_config()
-        svc = LLMApiService(self.env, "openai")
-        svc._ai_privacy_custom_cfg = cfg
+        messages = [
+            {"role": "user", "content": [{"type": "text", "text": "Reply OK."}]}
+        ]
         try:
-            if cfg["api_mode"] == "responses":
-                responses, _, _ = request_responses_api(
-                    svc, cfg, cfg["model"], [], ["Reply with OK."], temperature=0
-                )
-            else:
-                responses, _, _ = request_chat_completions(
-                    svc, cfg, cfg["model"], [], ["Reply with OK."], temperature=0
-                )
+            res = request_custom_completion(cfg, messages, instructions="")
         except Exception as err:
             raise UserError(
                 self.env._(
@@ -202,7 +189,8 @@ class AiPrivacyLlmModel(models.Model):
                 )
             ) from err
 
-        preview = (responses[0] if responses else "OK")[:120]
+        parts = (res.get("result") or {}).get("content") or []
+        preview = (get_text_from_parts(parts) or "OK")[:120]
         return {
             "type": "ir.actions.client",
             "tag": "display_notification",

@@ -57,7 +57,7 @@ class AiPrivacySession(models.Model):
         Both the database secret and the session key are needed to decrypt, so
         a database dump alone does not reveal the payloads.
         """
-        secret = self.env["ir.config_parameter"].sudo().get_param("database.secret")
+        secret = self.env["ir.config_parameter"].sudo().get_str("database.secret")
         if not secret:
             raise UserError(
                 self.env._(

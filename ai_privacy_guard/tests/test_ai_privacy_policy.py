@@ -169,7 +169,7 @@ class TestAiPrivacyPolicy(TransactionCase):
             }
         )
         settings.execute()
-        get_param = self.env["ir.config_parameter"].sudo().get_param
+        get_param = self.env["ir.config_parameter"].sudo().get_str
         self.assertEqual(get_param("ai_privacy_guard.models_without_policy"), "scrub")
         self.assertEqual(self.env["ai.privacy.session"]._get_ttl_minutes(), 5)
         with self.assertRaises(ValidationError):

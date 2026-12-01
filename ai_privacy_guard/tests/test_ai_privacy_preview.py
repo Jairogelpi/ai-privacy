@@ -13,7 +13,7 @@ class TestAiPrivacyPreview(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.env["ir.config_parameter"].sudo().set_param(
+        cls.env["ir.config_parameter"].sudo().set_str(
             "ai_privacy_guard.models_without_policy", "scrub"
         )
         cls.Policy = cls.env["ai.privacy.policy"]

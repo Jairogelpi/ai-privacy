@@ -1,0 +1,4 @@
+id,name,model_id,group_id/id,operation,domain
+access_ai_privacy_llm_model_manager,ai.privacy.llm.model.manager,ai.privacy.llm.model,ai_privacy_guard.group_ai_privacy_manager,crud,
+access_ai_privacy_llm_model_user,ai.privacy.llm.model.user,ai.privacy.llm.model,base.group_user,r,
+ai_privacy_llm_model_company_rule,AI Privacy Custom Model: multi-company,ai.privacy.llm.model,,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"

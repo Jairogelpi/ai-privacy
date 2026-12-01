@@ -18,36 +18,4 @@
             eval="[Command.link(ref('base.user_root')), Command.link(ref('base.user_admin'))]"
         />
     </record>
-
-    <record id="ai_privacy_policy_company_rule" model="ir.rule">
-        <field name="name">AI Privacy Policy: multi-company</field>
-        <field name="model_id" ref="model_ai_privacy_policy"/>
-        <field
-            name="domain_force"
-        >['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
-    </record>
-
-    <record id="ai_privacy_rule_company_rule" model="ir.rule">
-        <field name="name">AI Privacy Rule: multi-company</field>
-        <field name="model_id" ref="model_ai_privacy_rule"/>
-        <field
-            name="domain_force"
-        >['|', ('policy_id.company_id', '=', False), ('policy_id.company_id', 'in', company_ids)]</field>
-    </record>
-
-    <record id="ai_privacy_term_company_rule" model="ir.rule">
-        <field name="name">AI Privacy Term: multi-company</field>
-        <field name="model_id" ref="model_ai_privacy_term"/>
-        <field
-            name="domain_force"
-        >['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
-    </record>
-
-    <record id="ai_privacy_audit_company_rule" model="ir.rule">
-        <field name="name">AI Privacy Audit: multi-company</field>
-        <field name="model_id" ref="model_ai_privacy_audit"/>
-        <field
-            name="domain_force"
-        >['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
-    </record>
 </odoo>

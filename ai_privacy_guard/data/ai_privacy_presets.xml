@@ -79,7 +79,7 @@
 
     <record id="preset_rule_bank_acc_number" model="ai.privacy.rule">
         <field name="policy_id" ref="preset_policy_res_partner_bank"/>
-        <field name="field_id" ref="base.field_res_partner_bank__acc_number"/>
+        <field name="field_id" ref="base.field_res_partner_bank__account_number"/>
         <field name="action">redact</field>
     </record>
 

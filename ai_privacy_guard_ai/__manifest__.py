@@ -4,10 +4,10 @@
 {
     "name": "AI Privacy Guard - Odoo AI",
     "summary": (
-        "Protect personal data sent by the native AI modules of Odoo "
-        "and restore tokens in responses and tool calls"
+        "Protect personal data across Odoo 20 native AI, Agentic workflows, "
+        "and MCP server, with custom OpenAI-compatible AI models"
     ),
-    "version": "19.0.1.0.0",
+    "version": "20.0.1.0.0",
     "category": "Tools",
     "author": "jairogelpi",
     "website": "https://github.com/jairogelpi/ai-privacy",
@@ -15,12 +15,11 @@
     "development_status": "Alpha",
     "maintainers": ["jairogelpi"],
     "depends": ["ai_privacy_guard", "ai"],
+    "external_dependencies": {"python": ["requests"]},
     "data": [
-        "security/ai_privacy_llm_model_security.xml",
-        "security/ir.model.access.csv",
+        "security/ir.access.csv",
         "views/ai_privacy_llm_model_views.xml",
         "views/res_config_settings_views.xml",
     ],
     "auto_install": True,
-    "post_load": "post_load",
 }

@@ -1,0 +1,10 @@
+id,name,model_id,group_id/id,operation,domain
+access_ai_privacy_policy_manager,ai.privacy.policy.manager,ai.privacy.policy,ai_privacy_guard.group_ai_privacy_manager,crud,
+access_ai_privacy_rule_manager,ai.privacy.rule.manager,ai.privacy.rule,ai_privacy_guard.group_ai_privacy_manager,crud,
+access_ai_privacy_audit_manager,ai.privacy.audit.manager,ai.privacy.audit,ai_privacy_guard.group_ai_privacy_manager,r,
+access_ai_privacy_session_deny,ai.privacy.session.deny,ai.privacy.session,base.group_system,r,"[(0, '=', 1)]"
+access_ai_privacy_term_manager,ai.privacy.term.manager,ai.privacy.term,ai_privacy_guard.group_ai_privacy_manager,crud,
+ai_privacy_policy_company_rule,AI Privacy Policy: multi-company,ai.privacy.policy,,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
+ai_privacy_rule_company_rule,AI Privacy Rule: multi-company,ai.privacy.rule,,crud,"['|', ('policy_id.company_id', '=', False), ('policy_id.company_id', 'in', company_ids)]"
+ai_privacy_term_company_rule,AI Privacy Term: multi-company,ai.privacy.term,,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
+ai_privacy_audit_company_rule,AI Privacy Audit: multi-company,ai.privacy.audit,,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"

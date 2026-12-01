@@ -8,6 +8,9 @@ class AiPrivacyAudit(models.Model):
     _inherit = "ai.privacy.audit"
 
     context_source = fields.Selection(
-        selection_add=[("odoo_ai", "Odoo AI")],
-        ondelete={"odoo_ai": "set default"},
+        selection_add=[
+            ("odoo_ai", "Odoo AI"),
+            ("odoo_mcp", "Odoo MCP"),
+        ],
+        ondelete={"odoo_ai": "set default", "odoo_mcp": "set default"},
     )

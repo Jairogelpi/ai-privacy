@@ -4,7 +4,6 @@ import { RecordSelector } from "@web/core/record_selectors/record_selector";
 import { KeepLast } from "@web/core/utils/concurrency";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
-import { standardActionServiceProps } from "@web/webclient/actions/action_service";
 
 const ACTION_META = {
     block: { label: _t("Blocked"), cls: "text-bg-danger" },
@@ -18,7 +17,11 @@ const ACTION_META = {
 export class PrivacyPreview extends Component {
     static template = "ai_privacy_guard.PrivacyPreview";
     static components = { RecordSelector };
-    static props = { ...standardActionServiceProps };
+    static props = {
+        action: { type: Object, optional: true },
+        actionId: { type: [Number, Boolean], optional: true },
+        "*": true,
+    };
 
     setup() {
         this.orm = useService("orm");

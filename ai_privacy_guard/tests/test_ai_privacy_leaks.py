@@ -23,7 +23,7 @@ class TestAiPrivacyLeaks(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.env["ir.config_parameter"].sudo().set_param(
+        cls.env["ir.config_parameter"].sudo().set_str(
             "ai_privacy_guard.models_without_policy", "scrub"
         )
         cls.Engine = cls.env["ai.privacy.engine"]
@@ -115,9 +115,9 @@ class TestAiPrivacyLeaks(TransactionCase):
             "res.partner.bank", {"partner_id": "allow"}, mode="allowlist"
         )
         bank = self.env["res.partner.bank"].create(
-            {"acc_number": "ES9121000418450200051332", "partner_id": self.partner.id}
+            {"account_number": "ES9121000418450200051332", "partner_id": self.partner.id}
         )
-        result = self._sanitize(bank, "partner_id", "acc_number")
+        result = self._sanitize(bank, "partner_id", "account_number")
         self.assertNoLeak(result)
         self.assertEqual(
             result["records"][0]["partner_id"],
@@ -135,11 +135,12 @@ class TestAiPrivacyLeaks(TransactionCase):
                 "group_ids": [Command.set(self.env.ref("base.group_user").ids)],
             }
         )
-        self.env["ir.rule"].create(
+        self.env["ir.access"].create(
             {
                 "name": "Hide the parent",
                 "model_id": self.env["ir.model"]._get_id("res.partner"),
-                "domain_force": f"[('id', '!=', {self.partner.id})]",
+                "operation": "crud",
+                "domain": f"[('id', '!=', {self.partner.id})]",
             }
         )
         self.env.invalidate_all()
@@ -231,10 +232,10 @@ class TestAiPrivacyLeaks(TransactionCase):
         attachment = self.env["ir.attachment"].create(
             {"name": "doc", "raw": b"Acme Secreta SL"}
         )
-        self.assertNotIn("datas", self._sanitize(attachment, "datas")["records"][0])
-        self._create_policy("ir.attachment", {"datas": "allow"})
-        row = self._sanitize(attachment, "datas")["records"][0]
-        self.assertEqual(row["datas"], "QWNtZSBTZWNyZXRhIFNM")
+        self.assertNotIn("raw", self._sanitize(attachment, "raw")["records"][0])
+        self._create_policy("ir.attachment", {"raw": "allow"})
+        row = self._sanitize(attachment, "raw")["records"][0]
+        self.assertEqual(row["raw"], "Acme Secreta SL")
 
     def test_invalid_session_key(self):
         for key in (12, "unknown"):
@@ -296,13 +297,18 @@ class TestAiPrivacyLeaks(TransactionCase):
             sessions._decrypt_data("another key", session.payload)
 
     def test_missing_database_secret(self):
-        self.env["ir.config_parameter"].sudo().search(
-            [("key", "=", "database.secret")]
-        ).with_context(install_mode=True)._write({"value": ""})
-        self.env.invalidate_all()
-        self.env.registry.clear_cache("stable")
-        self.env.registry.clear_cache()
-        with self.assertRaises(UserError):
+        param_cls = type(self.env["ir.config_parameter"])
+        orig_get_str = param_cls.get_str
+
+        def fake_get_str(rec, key, default=""):
+            if key == "database.secret":
+                return ""
+            return orig_get_str(rec, key, default)
+
+        with (
+            patch.object(param_cls, "get_str", fake_get_str),
+            self.assertRaises(UserError),
+        ):
             self._sanitize(self.partner, "name")
 
     def test_scale_factor_is_never_close_to_one(self):
@@ -338,7 +344,7 @@ class TestAiPrivacyLeaks(TransactionCase):
 
     def test_protected_relation_in_text(self):
         """What a relation hides must not leave through a note."""
-        self._create_policy("res.partner.bank", {"acc_number": "redact"})
+        self._create_policy("res.partner.bank", {"account_number": "redact"})
         self.env["ai.privacy.rule"].create(
             {
                 "policy_id": self.policy.id,
@@ -349,7 +355,7 @@ class TestAiPrivacyLeaks(TransactionCase):
             }
         )
         self.env["res.partner.bank"].create(
-            {"partner_id": self.partner.id, "acc_number": "8877665544"}
+            {"partner_id": self.partner.id, "account_number": "8877665544"}
         )
         self.partner.comment = "Account 8877665544"
         row = self._sanitize(self.partner, "comment")["records"][0]

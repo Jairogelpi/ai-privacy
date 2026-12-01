@@ -47,8 +47,8 @@ class TestNer(TransactionCase):
     def setUpClass(cls):
         super().setUpClass()
         cls.params = cls.env["ir.config_parameter"].sudo()
-        cls.params.set_param("ai_privacy_guard_ner.url", "http://ner.test/")
-        cls.params.set_param("ai_privacy_guard_ner.failure", "block")
+        cls.params.set_str("ai_privacy_guard_ner.url", "http://ner.test/")
+        cls.params.set_str("ai_privacy_guard_ner.failure", "block")
         cls.Engine = cls.env["ai.privacy.engine"]
         cls.env["ai.privacy.policy"].search([]).active = False
         cls.policy = cls.env["ai.privacy.policy"].create(
@@ -189,7 +189,7 @@ class TestNer(TransactionCase):
         post.assert_not_called()
 
     def test_not_configured(self):
-        self.params.set_param("ai_privacy_guard_ner.url", "")
+        self.params.set_str("ai_privacy_guard_ner.url", "")
         with patch(POST) as post:
             row = self._sanitize()["records"][0]
         post.assert_not_called()
@@ -231,7 +231,7 @@ class TestNer(TransactionCase):
             self.assertNotIn("secret", str(error.exception))
 
     def test_fall_back_to_rules(self):
-        self.params.set_param("ai_privacy_guard_ner.failure", "rules")
+        self.params.set_str("ai_privacy_guard_ner.failure", "rules")
         with (
             patch(POST, side_effect=requests.ConnectionError()),
             mute_logger(LOGGER),

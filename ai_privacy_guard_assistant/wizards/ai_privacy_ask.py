@@ -80,7 +80,7 @@ class AiPrivacyAsk(models.TransientModel):
     def action_ask(self):
         self.ensure_one()
         params = self.env["ir.config_parameter"].sudo()
-        url, model = params.get_param(PARAM_URL), params.get_param(PARAM_MODEL)
+        url, model = params.get_str(PARAM_URL), params.get_str(PARAM_MODEL)
         if not url or not model:
             raise UserError(
                 self.env._("The AI provider is not configured in the settings.")
@@ -106,7 +106,7 @@ class AiPrivacyAsk(models.TransientModel):
                 url,
                 messages,
                 model=model,
-                api_key=params.get_param(PARAM_API_KEY),
+                api_key=params.get_str(PARAM_API_KEY),
                 timeout=get_positive_int(self.env, PARAM_TIMEOUT, DEFAULT_TIMEOUT),
             )
         except LlmError as err:

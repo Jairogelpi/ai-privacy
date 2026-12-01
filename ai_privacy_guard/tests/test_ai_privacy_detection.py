@@ -19,7 +19,7 @@ class TestAiPrivacyDetection(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.env["ir.config_parameter"].sudo().set_param(
+        cls.env["ir.config_parameter"].sudo().set_str(
             "ai_privacy_guard.models_without_policy", "block"
         )
         cls.Engine = cls.env["ai.privacy.engine"]
@@ -493,7 +493,7 @@ class TestAiPrivacyDetection(TransactionCase):
         country = self.env.ref("base.es")
         with self.assertRaises(AccessError):
             self.Engine.sanitize_records(country, ["name"])
-        self.env["ir.config_parameter"].sudo().set_param(
+        self.env["ir.config_parameter"].sudo().set_str(
             "ai_privacy_guard.models_without_policy", "scrub"
         )
         row = self.Engine.sanitize_records(country, ["code"])["records"][0]
