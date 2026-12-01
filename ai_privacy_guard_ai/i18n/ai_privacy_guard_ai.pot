@@ -1,0 +1,154 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* ai_privacy_guard_ai
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-01 18:00+0000\n"
+"PO-Revision-Date: 2026-12-01 18:00+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: ai_privacy_guard_ai
+#: model:ir.model,name:ai_privacy_guard_ai.model_ai_privacy_llm_model
+msgid "Custom AI Model"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#: model:ir.actions.act_window,name:ai_privacy_guard_ai.action_ai_privacy_llm_model
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard_ai.res_config_settings_view_form
+msgid "Custom AI Models"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#: model:ir.ui.menu,name:ai_privacy_guard_ai.menu_ai_privacy_llm_model
+msgid "Custom Models"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#: model:ir.model.fields,field_description:ai_privacy_guard_ai.field_ai_privacy_llm_model__name
+msgid "Display Name"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#: model:ir.model.fields,field_description:ai_privacy_guard_ai.field_ai_privacy_llm_model__base_url
+#: model:ir.model.fields,field_description:ai_privacy_guard_ai.field_res_config_settings__ai_privacy_odoo_ai_custom_url
+msgid "Base URL"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#: model:ir.model.fields,field_description:ai_privacy_guard_ai.field_ai_privacy_llm_model__model_name
+msgid "Model ID"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#: model:ir.model.fields,field_description:ai_privacy_guard_ai.field_ai_privacy_llm_model__api_key
+#: model:ir.model.fields,field_description:ai_privacy_guard_ai.field_res_config_settings__ai_privacy_odoo_ai_custom_api_key
+msgid "API Key"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#: model:ir.model.fields,field_description:ai_privacy_guard_ai.field_ai_privacy_llm_model__api_mode
+#: model:ir.model.fields,field_description:ai_privacy_guard_ai.field_res_config_settings__ai_privacy_odoo_ai_custom_api_mode
+msgid "API Format"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#: model:ir.model.fields,field_description:ai_privacy_guard_ai.field_ai_privacy_llm_model__company_id
+msgid "Company"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#: model:ir.model.fields,field_description:ai_privacy_guard_ai.field_ai_privacy_llm_model__timeout
+msgid "Timeout (seconds)"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#: model:ir.model.fields,field_description:ai_privacy_guard_ai.field_ai_privacy_llm_model__is_default
+msgid "Default Fallback for Odoo AI"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#: model:ir.model.fields,field_description:ai_privacy_guard_ai.field_ai_privacy_llm_model__use_for_embeddings
+msgid "Use for Embeddings (RAG)"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#: model:ir.model.fields,field_description:ai_privacy_guard_ai.field_ai_privacy_llm_model__embedding_url
+msgid "Embeddings Base URL"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#: model:ir.model.fields,field_description:ai_privacy_guard_ai.field_ai_privacy_llm_model__embedding_model
+msgid "Embeddings Model ID"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#: model:ir.model.fields,field_description:ai_privacy_guard_ai.field_ai_privacy_llm_model__embedding_api_key
+msgid "Embeddings API Key"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard_ai.ai_privacy_llm_model_view_form
+msgid "Test Connection"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard_ai.ai_privacy_llm_model_view_form
+msgid "Endpoint"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard_ai.ai_privacy_llm_model_view_form
+msgid "Authentication & Options"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard_ai.ai_privacy_llm_model_view_form
+msgid "Embeddings (RAG / Sources)"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard_ai.res_config_settings_view_form
+msgid "Odoo AI Custom Provider"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard_ai.res_config_settings_view_form
+msgid "Manage Custom AI Models"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#: model_terms:ir.ui.view,arch_db:ai_privacy_guard_ai.res_config_settings_view_form
+msgid "Global Fallback Provider"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#. odoo-python
+#: code:addons/ai_privacy_guard_ai/models/ai_privacy_llm_model.py:0
+msgid "Connection successful"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#. odoo-python
+#: code:addons/ai_privacy_guard_ai/models/ai_privacy_llm_model.py:0
+msgid "Connection failed for %(name)s: %(err)s"
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#. odoo-python
+#: code:addons/ai_privacy_guard_ai/tools/custom_provider.py:0
+msgid "The selected custom AI model no longer exists or is archived."
+msgstr ""
+
+#. module: ai_privacy_guard_ai
+#. odoo-python
+#: code:addons/ai_privacy_guard_ai/tools/custom_provider.py:0
+msgid "The selected custom AI model belongs to another company."
+msgstr ""

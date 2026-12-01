@@ -172,8 +172,11 @@ class TestAiPrivacyEngine(TransactionCase):
         )
 
     def test_scale_preserves_ratio(self):
+        other = self.env["res.partner"].create(
+            {"name": "Beta SL", "partner_latitude": 25.0}
+        )
         res = self.Engine.sanitize_records(
-            self.company_partner | self.child_partner,
+            self.company_partner | other,
             field_names=["partner_latitude"],
         )
         v1 = res["records"][0]["partner_latitude"]
@@ -183,6 +186,9 @@ class TestAiPrivacyEngine(TransactionCase):
         self.assertAlmostEqual(v2 / v1, 2.5, places=1)
 
     def test_generalize_numeric_and_datetime(self):
+        other = self.env["res.partner"].create(
+            {"name": "Beta SL", "partner_latitude": 25.0}
+        )
         lat_rule = self.policy.rule_ids.filtered(lambda r: r.field_id == self.f_lat)
         lat_rule.write({"action": "generalize", "bucket_size": 10.0})
         date_rule = self.Rule.create(
@@ -194,7 +200,7 @@ class TestAiPrivacyEngine(TransactionCase):
         )
         try:
             res = self.Engine.sanitize_records(
-                self.company_partner | self.child_partner,
+                self.company_partner | other,
                 field_names=["partner_latitude", "create_date"],
             )
             self.assertEqual(res["records"][0]["partner_latitude"], "10-20")

@@ -200,6 +200,12 @@ class AiPrivacyEngine(models.AbstractModel):
         # depends on the groups of the user on whose behalf it is sent.
         if field.groups and not self.env.user.has_groups(field.groups):
             return False
+        if (
+            field.type in ("one2many", "many2many")
+            and field.comodel_name in self.env
+            and not self.env[field.comodel_name].sudo(False).has_access("read")
+        ):
+            return False
         return records.sudo(False)._has_field_access(field, "read")
 
     @api.model
