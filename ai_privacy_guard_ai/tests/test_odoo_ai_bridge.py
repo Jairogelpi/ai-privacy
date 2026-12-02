@@ -549,7 +549,7 @@ class TestOdoo20AiBridge(TransactionCase):
                 set(files_checksums or ()),
             )
 
-        target = "odoo.addons.ai.models.models.Base._ai_read"
+        target = "odoo.addons.ai.models.models.Model._ai_read"
         # Default: block_file_attachments = True -> only scrubbed text parts survive
         params.set_bool("ai_privacy_guard_ai.block_file_attachments", True)
         with patch(target, side_effect=fake_super_read, autospec=True):
