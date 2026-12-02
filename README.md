@@ -49,6 +49,55 @@ flowchart LR
 | [`ai_privacy_guard_ner`](ai_privacy_guard_ner) | Entity recognition with a self-hosted model (GLiNER, or any Presidio-compatible service). If it fails, nothing is sent |
 | [`ai_privacy_guard_assistant`](ai_privacy_guard_assistant) | "Ask the AI" about a record, with any provider that has the chat API of OpenAI |
 
+## Native Odoo 19 & Odoo 20 AI + MCP Protection (`ai_privacy_guard_ai`)
+
+When installed alongside Odoo Enterprise's native `ai` suite, `ai_privacy_guard_ai`
+protects every AI entry point **automatically and transparently** — with zero changes
+to your agents, prompts, or workflows:
+
+```mermaid
+flowchart LR
+    subgraph Entry["Odoo 19 & 20 Native AI"]
+        AG["AI Agents & Discuss<br/>(ai.session / LLMApiService)"]
+        AF["AI Fields<br/>(NewId drafts & JSON schema)"]
+        TL["Agentic Tools<br/>(search, read_group, create, update)"]
+        MCP["Native MCP Server<br/>(ai_mcp · _ai_tool_run)"]
+        RAG["RAG & Sources<br/>(ai.embedding)"]
+    end
+
+    subgraph Guard["ai_privacy_guard_ai (Pure ORM)"]
+        SC["Policy scrub + Free-text NER<br/>Block binary files_parts<br/>RAM-only session key"]
+        RS["Restore tokens in replies<br/>& before DB write tools<br/>Audit log (odoo_ai / odoo_mcp)"]
+    end
+
+    subgraph LLM["LLM Providers"]
+        CUST["Custom OpenAI-Compatible<br/>Groq · OpenRouter · Ollama · vLLM<br/>(0 IAP credits)"]
+        IAP["Odoo Native IAP"]
+    end
+
+    Entry --> SC
+    SC -->|"Tokens only · 0 PII"| LLM
+    LLM -->|"Tokens in answer / tool args"| RS
+    RS -->|"Real values (access-checked)"| Entry
+```
+
+* **Odoo 20 Agentic AI (`ai.session`)**: intercepts both synchronous direct responses
+  and stateful asynchronous sessions cleanly via ORM inheritance (no monkey-patching).
+* **Write Tools (`_ai_tool_create_records`, `_ai_tool_update_records`)**: restores
+  pseudonymized tokens *before* writing to PostgreSQL and re-scrubs tool outputs
+  returned to the LLM.
+* **Native MCP Server (`ai_mcp`)**: intercepts `ir.actions.server._ai_tool_run` with
+  RAM-only session keys and dedicated `odoo_mcp` audit entries.
+* **`ai_fields` & Binary Protection**: sanitizes unsaved `NewId` drafts and strips
+  binary PDFs/images (`files_parts`) by default before context leaves Odoo.
+* **Multi-Company Custom Models (0 IAP credits)**: register Groq, OpenRouter, Mistral,
+  Anthropic, DeepSeek, Ollama, or vLLM under **AI Privacy → Custom Models**, pick them
+  directly on **AI → Agents** (`/chat/completions` & `/responses`), test connectivity in
+  one click, and optionally configure a dedicated `/embeddings` endpoint for RAG.
+* **1-Click Recommended Policies**: generate ready-to-use policies for installed
+  business apps (`res.partner`, `hr.employee`, `account.move`, `crm.lead`, `sale.order`,
+  `purchase.order`, `helpdesk.ticket`) directly from **AI Privacy → Policies**.
+
 ## Does it work?
 
 | Free text of people who are *not* registered in Odoo | Hidden |

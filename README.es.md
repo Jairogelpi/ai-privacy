@@ -29,6 +29,55 @@ El proveedor solo ve etiquetas; el usuario lee la respuesta con los nombres real
 | [`ai_privacy_guard_ner`](ai_privacy_guard_ner) | Detección de entidades con un modelo propio (GLiNER / Presidio). Si falla, no se envía nada (*fail-closed*) |
 | [`ai_privacy_guard_assistant`](ai_privacy_guard_assistant) | «Preguntar a la IA» sobre cualquier registro con cualquier proveedor OpenAI-compatible |
 
+## Protección nativa para Odoo 19 y Odoo 20 AI + MCP (`ai_privacy_guard_ai`)
+
+Al instalarse junto a los módulos nativos de IA de Odoo Enterprise, `ai_privacy_guard_ai`
+protege **de forma automática y transparente** todos los puntos de entrada de la IA sin
+cambiar tus agentes ni tus flujos:
+
+```mermaid
+flowchart LR
+    subgraph Entry["IA Nativa de Odoo 19 y 20"]
+        AG["Agentes IA y Discuss<br/>(ai.session / LLMApiService)"]
+        AF["AI Fields<br/>(borradores NewId y JSON Schema)"]
+        TL["Herramientas Agénticas<br/>(search, read_group, create, update)"]
+        MCP["Servidor MCP Nativo<br/>(ai_mcp · _ai_tool_run)"]
+        RAG["RAG y Fuentes<br/>(ai.embedding)"]
+    end
+
+    subgraph Guard["ai_privacy_guard_ai (ORM puro)"]
+        SC["Políticas + NER en texto libre<br/>Bloqueo de files_parts binarios<br/>Clave de sesión solo en RAM"]
+        RS["Restauración en respuestas<br/>y antes de escribir en BD<br/>Auditoría (odoo_ai / odoo_mcp)"]
+    end
+
+    subgraph LLM["Proveedores LLM"]
+        CUST["Modelos OpenAI-Compatibles<br/>Groq · OpenRouter · Ollama · vLLM<br/>(0 créditos IAP)"]
+        IAP["Odoo IAP Nativo"]
+    end
+
+    Entry --> SC
+    SC -->|"Solo tokens · 0 PII"| LLM
+    LLM -->|"Tokens en respuesta / tool args"| RS
+    RS -->|"Valores reales (con ir.access)"| Entry
+```
+
+* **IA agéntica de Odoo 20 (`ai.session`)**: intercepta sesiones síncronas y asíncronas
+  por herencia ORM pura (sin *monkey-patches*).
+* **Herramientas de escritura (`_ai_tool_create_records`, `_ai_tool_update_records`)**:
+  restaura los tokens reales *antes* de escribir en PostgreSQL y vuelve a sanitizar la
+  salida hacia el LLM.
+* **Servidor MCP nativo (`ai_mcp`)**: protege `ir.actions.server._ai_tool_run` con clave
+  de sesión solo en RAM y auditoría diferenciada `odoo_mcp`.
+* **`ai_fields` y bloqueo binario**: sanitiza borradores `NewId` sin guardar y bloquea
+  por defecto los adjuntos binarios (`files_parts`, PDFs/imágenes) en `_ai_read`.
+* **Modelos custom multiempresa (0 créditos IAP)**: conecta Groq, OpenRouter, Mistral,
+  Anthropic, DeepSeek, Ollama o vLLM desde **AI Privacy → Custom Models**, selecciónalos
+  directamente en **AI → Agentes** (`/chat/completions` y `/responses`), prueba la
+  conexión en 1 clic y configura opcionalmente un endpoint `/embeddings` propio para RAG.
+* **Políticas recomendadas en 1 clic**: genera políticas listas para producción en las
+  apps instaladas (`res.partner`, `hr.employee`, `account.move`, `crm.lead`, `sale.order`,
+  `purchase.order`, `helpdesk.ticket`) desde **AI Privacy → Políticas**.
+
 ## Resultados y verificación
 
 * **Detección en texto no visto**: sobre 85 textos y 375 entidades de personas no registradas
