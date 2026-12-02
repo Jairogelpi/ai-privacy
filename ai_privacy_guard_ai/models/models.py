@@ -57,13 +57,17 @@ class BaseModelPrivacy(models.AbstractModel):
             )
             sanitized_by_id = {row["id"]: row for row in res["records"]}
         for rec in self - real_recs:
-            sanitized_by_id[rec.id] = engine._odoo_ai_sanitize_virtual_record(
+            v_res = engine._odoo_ai_sanitize_virtual_record(
                 rec, fnames, key, turn.context_source
             )
+            if v_res["records"]:
+                sanitized_by_id[rec.id] = v_res["records"][0]
 
         out = []
-        for vals in vals_list:
+        for idx, vals in enumerate(vals_list):
             s_row = sanitized_by_id.get(vals.get("id"))
+            if s_row is None and idx < len(self):
+                s_row = sanitized_by_id.get(self[idx].id)
             if s_row is None:
                 continue
             merged = {"id": vals["id"]}

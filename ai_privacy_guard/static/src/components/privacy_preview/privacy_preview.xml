@@ -57,7 +57,8 @@
                                 id="aipg_only_affected"
                                 class="form-check-input"
                                 type="checkbox"
-                                t-model="this.state.onlyAffected"
+                                t-att-checked="this.state.onlyAffected"
+                                t-on-change="(ev) => (this.state.onlyAffected = ev.target.checked)"
                             />
                             <label class="form-check-label" for="aipg_only_affected">
                                 Only affected fields
@@ -163,7 +164,8 @@
                                 id="aipg_reply_box"
                                 class="form-control mb-2"
                                 rows="2"
-                                t-model="this.state.reply"
+                                t-att-value="this.state.reply"
+                                t-on-input="(ev) => (this.state.reply = ev.target.value)"
                             />
                             <button
                                 type="button"
