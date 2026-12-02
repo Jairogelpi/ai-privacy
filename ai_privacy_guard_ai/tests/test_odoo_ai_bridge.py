@@ -506,9 +506,7 @@ class TestOdooAiBridge(TransactionCase):
                         "con Doña Carmen Echevarría.</p>"
                     ),
                     "order_line": [
-                        Command.create(
-                            {"product_id": product.id, "product_uom_qty": 2}
-                        )
+                        Command.create({"product_id": product.id, "product_uom_qty": 2})
                     ],
                 }
             )
@@ -927,9 +925,7 @@ class TestOdooAiBridge(TransactionCase):
         )
 
         with self.assertRaises(AccessError):
-            resolve_custom_provider_config(
-                self.env(user=user_a), f"custom:{m_b1.id}"
-            )
+            resolve_custom_provider_config(self.env(user=user_a), f"custom:{m_b1.id}")
 
         # Dedicated embeddings endpoint when use_for_embeddings=True
         emb_calls = []

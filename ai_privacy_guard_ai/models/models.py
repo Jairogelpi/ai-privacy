@@ -30,9 +30,7 @@ RELATIONAL_AI_TYPES = (
 
 def _is_virtual(record_or_id) -> bool:
     rid = (
-        record_or_id.id
-        if isinstance(record_or_id, models.BaseModel)
-        else record_or_id
+        record_or_id.id if isinstance(record_or_id, models.BaseModel) else record_or_id
     )
     return not rid or isinstance(rid, NewId)
 

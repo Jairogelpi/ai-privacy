@@ -12,9 +12,7 @@ from .res_config_settings import DEFAULT_API_MODE, DEFAULT_TIMEOUT
 def _validate_http_url(env, raw_url: str, label: str):
     url = urlsplit((raw_url or "").strip())
     if url.scheme not in ("http", "https") or not url.hostname:
-        raise ValidationError(
-            env._("%s must be a valid HTTP or HTTPS URL.", label)
-        )
+        raise ValidationError(env._("%s must be a valid HTTP or HTTPS URL.", label))
 
 
 class AiPrivacyLlmModel(models.Model):

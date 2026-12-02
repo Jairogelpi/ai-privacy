@@ -21,9 +21,7 @@ from odoo.addons.ai_privacy_guard.tools.values import (
 
 def _virtual_token_meta(record, origin, fname, val):
     field = record._fields[fname]
-    same_as_origin = bool(
-        origin and val == convert_scalar(origin.sudo()[fname], field)
-    )
+    same_as_origin = bool(origin and val == convert_scalar(origin.sudo()[fname], field))
     sources = [(origin._name, origin.id, fname)] if same_as_origin else []
     is_rec_label = fname in (record._rec_name, "display_name")
     identity = (
