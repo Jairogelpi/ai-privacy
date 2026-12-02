@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<odoo>
+    <record id="ai_privacy_llm_model_view_list" model="ir.ui.view">
+        <field name="name">ai.privacy.llm.model.list</field>
+        <field name="model">ai.privacy.llm.model</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="model_name"/>
+                <field name="base_url"/>
+                <field name="api_mode"/>
+                <field name="company_id" groups="base.group_multi_company" optional="show"/>
+                <field name="is_default"/>
+                <field name="use_for_embeddings" optional="hide"/>
+                <field name="active"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="ai_privacy_llm_model_view_form" model="ir.ui.view">
+        <field name="name">ai.privacy.llm.model.form</field>
+        <field name="model">ai.privacy.llm.model</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button
+                        name="action_test_connection"
+                        type="object"
+                        string="Test Connection"
+                        class="btn-primary"
+                    />
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="name" placeholder="e.g. Groq - GPT OSS 120B"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group string="Endpoint">
+                            <field
+                                name="base_url"
+                                placeholder="e.g. https://api.groq.com/openai/v1"
+                            />
+                            <field
+                                name="model_name"
+                                placeholder="e.g. openai/gpt-oss-120b"
+                            />
+                            <field name="api_mode"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group string="Authentication &amp; Options">
+                            <field
+                                name="api_key"
+                                password="True"
+                                placeholder="Optional for Ollama / vLLM"
+                            />
+                            <field name="timeout"/>
+                            <field name="is_default"/>
+                            <field name="active"/>
+                        </group>
+                    </group>
+                    <group string="Embeddings (RAG / Sources)">
+                        <group>
+                            <field name="use_for_embeddings"/>
+                            <field
+                                name="embedding_url"
+                                invisible="not use_for_embeddings"
+                                placeholder="Defaults to Base URL above"
+                            />
+                        </group>
+                        <group invisible="not use_for_embeddings">
+                            <field
+                                name="embedding_model"
+                                placeholder="e.g. nomic-embed-text"
+                            />
+                            <field
+                                name="embedding_api_key"
+                                password="True"
+                                placeholder="Defaults to API Key above"
+                            />
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_ai_privacy_llm_model" model="ir.actions.act_window">
+        <field name="name">Custom AI Models</field>
+        <field name="res_model">ai.privacy.llm.model</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Add your first custom OpenAI-compatible AI model
+            </p>
+            <p>
+                Configure Anthropic, OpenRouter, Mistral, Groq, DeepSeek, Ollama, or vLLM
+                endpoints here. Every active model becomes selectable directly inside
+                Odoo AI Agents.
+            </p>
+        </field>
+    </record>
+
+    <menuitem
+        id="menu_ai_privacy_llm_model"
+        name="Custom Models"
+        parent="ai_privacy_guard.menu_ai_privacy_root"
+        action="action_ai_privacy_llm_model"
+        sequence="22"
+    />
+</odoo>

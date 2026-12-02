@@ -18,6 +18,7 @@ El proveedor solo ve etiquetas; el usuario lee la respuesta con los nombres real
 | Módulo | Qué hace |
 |---|---|
 | [`ai_privacy_guard`](ai_privacy_guard) | Políticas, motor, sesiones cifradas, auditoría y vista previa |
+| [`ai_privacy_guard_ai`](ai_privacy_guard_ai) | Protección automática sobre el módulo nativo `ai` de Odoo Enterprise (agentes, chatter, `ai_fields`, acciones de servidor, *tools* y *embeddings*) |
 | [`ai_privacy_guard_ner`](ai_privacy_guard_ner) | Detección con un modelo propio. Si falla, no se envía nada |
 | [`ai_privacy_guard_assistant`](ai_privacy_guard_assistant) | «Preguntar a la IA» sobre un registro |
 

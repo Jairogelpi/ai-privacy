@@ -70,6 +70,6 @@
         name="Ask the AI"
         parent="ai_privacy_guard.menu_ai_privacy_root"
         action="action_ai_privacy_ask"
-        sequence="1"
+        sequence="25"
     />
 </odoo>

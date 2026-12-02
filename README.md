@@ -41,6 +41,7 @@ flowchart LR
 | Module | What it does |
 |---|---|
 | [`ai_privacy_guard`](ai_privacy_guard) | Policies, engine, encrypted sessions, audit log, Live Preview |
+| [`ai_privacy_guard_ai`](ai_privacy_guard_ai) | Automatic protection for the native `ai` modules of Odoo Enterprise (agents, chatter, `ai_fields`, server actions, tools, embeddings) |
 | [`ai_privacy_guard_ner`](ai_privacy_guard_ner) | Entity recognition with a self-hosted model (GLiNER, or any Presidio-compatible service). If it fails, nothing is sent |
 | [`ai_privacy_guard_assistant`](ai_privacy_guard_assistant) | "Ask the AI" about a record, with any provider that has the chat API of OpenAI |
 
