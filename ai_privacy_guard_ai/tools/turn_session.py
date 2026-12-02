@@ -51,6 +51,15 @@ def _split_preserving_tokens(text: str) -> tuple[list[str], list[str]]:
     return segments, tokens
 
 
+def _rebuild_with_tokens(segments: list[str], tokens: list[str], flat_iter=None):
+    rebuilt = []
+    for pos, seg in enumerate(segments):
+        rebuilt.append((next(flat_iter) if seg else "") if flat_iter else seg)
+        if pos < len(tokens):
+            rebuilt.append(tokens[pos])
+    return SanitizedStr("".join(rebuilt))
+
+
 class TurnState:
     """In-memory privacy state for one Odoo AI / MCP interaction."""
 
@@ -105,20 +114,10 @@ class TurnState:
             )
             flat_iter = iter(scrubbed_flat)
             for idx, segments, tokens in pending_parts:
-                rebuilt = []
-                for pos, seg in enumerate(segments):
-                    rebuilt.append(next(flat_iter) if seg else "")
-                    if pos < len(tokens):
-                        rebuilt.append(tokens[pos])
-                result[idx] = SanitizedStr("".join(rebuilt))
+                result[idx] = _rebuild_with_tokens(segments, tokens, flat_iter)
         else:
             for idx, segments, tokens in pending_parts:
-                rebuilt = []
-                for pos, seg in enumerate(segments):
-                    rebuilt.append(seg)
-                    if pos < len(tokens):
-                        rebuilt.append(tokens[pos])
-                result[idx] = SanitizedStr("".join(rebuilt))
+                result[idx] = _rebuild_with_tokens(segments, tokens)
 
         return [r if r is not None else SanitizedStr("") for r in result]
 

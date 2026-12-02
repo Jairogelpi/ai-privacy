@@ -115,7 +115,10 @@ class TestAiPrivacyLeaks(TransactionCase):
             "res.partner.bank", {"partner_id": "allow"}, mode="allowlist"
         )
         bank = self.env["res.partner.bank"].create(
-            {"account_number": "ES9121000418450200051332", "partner_id": self.partner.id}
+            {
+                "account_number": "ES9121000418450200051332",
+                "partner_id": self.partner.id,
+            }
         )
         result = self._sanitize(bank, "partner_id", "account_number")
         self.assertNoLeak(result)

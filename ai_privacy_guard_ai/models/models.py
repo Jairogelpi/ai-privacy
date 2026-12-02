@@ -44,6 +44,22 @@ class BaseModelPrivacy(models.AbstractModel):
         data = res["records"][0] if res["records"] else {}
         return SanitizedStr(json.dumps(data, default=str, ensure_ascii=False))
 
+    def _ai_merge_sanitized_row(self, fnames, vals, s_row):
+        merged = {"id": vals["id"]}
+        for fname in fnames:
+            field = self._fields.get(fname)
+            if not field:
+                continue
+            if field.type in ("binary", "image"):
+                if fname in vals:
+                    merged[fname] = vals[fname]
+            elif field.type in _REL_TYPES:
+                if fname in s_row:
+                    merged[fname] = vals.get(fname)
+            elif fname in s_row:
+                merged[fname] = s_row[fname]
+        return merged
+
     def _ai_sanitize_vals_list(self, fnames, vals_list, turn, key):
         engine = self.env["ai.privacy.engine"]
         real_recs = self.filtered(lambda r: not isinstance(r.id, NewId))
@@ -68,22 +84,8 @@ class BaseModelPrivacy(models.AbstractModel):
             s_row = sanitized_by_id.get(vals.get("id"))
             if s_row is None and idx < len(self):
                 s_row = sanitized_by_id.get(self[idx].id)
-            if s_row is None:
-                continue
-            merged = {"id": vals["id"]}
-            for fname in fnames:
-                field = self._fields.get(fname)
-                if not field:
-                    continue
-                if field.type in ("binary", "image"):
-                    if fname in vals:
-                        merged[fname] = vals[fname]
-                elif field.type in _REL_TYPES:
-                    if fname in s_row:
-                        merged[fname] = vals.get(fname)
-                elif fname in s_row:
-                    merged[fname] = s_row[fname]
-            out.append(merged)
+            if s_row is not None:
+                out.append(self._ai_merge_sanitized_row(fnames, vals, s_row))
         return out
 
     def _ai_read(self, fnames=None, files_parts=None, files_checksums=None):
