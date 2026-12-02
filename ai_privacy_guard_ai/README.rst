@@ -11,6 +11,22 @@ embeddings are sanitized according to active privacy policies; reversible
 tokens in LLM answers and tool-call arguments are restored with the access
 rights of the calling user.
 
+Odoo 20 Agentic AI, Native MCP & Binary Context Protection
+==========================================================
+
+- **Pure-ORM ``ai.session`` interception**: protects both synchronous direct
+  responses and stateful asynchronous agentic sessions without monkey-patching.
+- **Read, aggregate & write tools (``ai.tool``)**: sanitizes search/read_group
+  results, blocks grouping on restricted fields, scales numeric aggregates,
+  and restores tokens *before* ``_ai_tool_create_records`` and
+  ``_ai_tool_update_records`` write to PostgreSQL.
+- **Native MCP server (``ai_mcp``)**: intercepts ``ir.actions.server._ai_tool_run``
+  with a RAM-only scoped turn (never persisting session keys in PostgreSQL)
+  and records dedicated ``odoo_mcp`` audit events.
+- **Binary attachment blocking (``files_parts``)**: enabled by default
+  (``ai_privacy_guard_ai.block_file_attachments``) so PDFs and images collected
+  by ``_ai_read`` are stripped before leaving Odoo.
+
 Custom OpenAI-Compatible Models
 ===============================
 

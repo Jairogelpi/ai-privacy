@@ -9,6 +9,11 @@
 **Use any AI with the data of Odoo without giving it your customers' personal data.**
 The provider only sees tokens; the user reads the answer with the real names.
 
+| Odoo Version | Branch | Latest Release | Highlights |
+|---|---|---|---|
+| **Odoo 20.0** | [`20.0`](https://github.com/Jairogelpi/odoo-ai-privacy/tree/20.0) | [`v20.0.1.1.0`](https://github.com/Jairogelpi/odoo-ai-privacy/releases/tag/v20.0.1.1.0) | Python 3.14, Owl 3, `ir.access`, pure-ORM `ai.session`, write tools, `ai_fields` (`NewId` + binary `files_parts` blocking), native MCP (`ai_mcp`), custom OpenAI-compatible models, 1-click Recommended Policies |
+| **Odoo 19.0** | [`19.0`](https://github.com/Jairogelpi/odoo-ai-privacy/tree/19.0) | [`v19.0.1.6.0`](https://github.com/Jairogelpi/odoo-ai-privacy/releases/tag/v19.0.1.6.0) | Full `LLMApiService` bridge, multi-company custom OpenAI-compatible models (0 IAP credits), dedicated RAG `/embeddings`, NER sidecar |
+
 🇪🇸 [Léelo en español](README.es.md)
 
 ![A question answered with the real names, while the AI only received tokens](docs/images/ask.png)
@@ -75,8 +80,10 @@ answer = engine.restore_response(reply, result["session_key"])
 
 ## Engineering
 
-* **Tests**: 136, in Python and JavaScript (Hoot, in Chrome), including fuzzing and
-  hostile inputs. Run them with `docker compose -f docker-compose.test.yml run --rm odoo`.
+* **Tests**: 146 automated tests on Odoo 20.0 (Python + Owl 3 Hoot JS in headless Chrome
+  desktop & mobile), including fuzzing, hostile inputs, binary attachment blocking,
+  native MCP audit, and live E2E verification against Groq (`openai/gpt-oss-120b`) with
+  0 PII leaks and 0 IAP credits consumed.
 * **CI**: lint (ruff, pylint-odoo), tests of the core alone and of every module, upgrade
   from the previous release, secret scan, CodeQL and Trivy.
 * **CD**: each tag publishes the modules and the NER image, with build provenance.
