@@ -1,8 +1,10 @@
 # Copyright 2026 jairogelpi
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl-3.0).
 
-from odoo import api, fields, models
+from odoo import Command, api, fields, models
 from odoo.exceptions import ValidationError
+
+from ..tools.recommended_policies import RECOMMENDED_POLICIES
 
 
 class AiPrivacyPolicy(models.Model):
@@ -118,4 +120,68 @@ class AiPrivacyPolicy(models.Model):
             "tag": "ai_privacy_guard.privacy_preview",
             "name": self.env._("AI Privacy Live Preview"),
             "context": {"default_model": self.model},
+        }
+
+    @api.model
+    def _build_recommended_rule_cmds(self, model_name, rules):
+        get_field = self.env["ir.model.fields"]._get
+        cmds = []
+        for fname, action, prefix in rules:
+            field_rec = get_field(model_name, fname)
+            if not field_rec:
+                continue
+            vals = {"field_id": field_rec.id, "action": action}
+            if prefix:
+                vals["token_prefix"] = prefix
+            cmds.append(Command.create(vals))
+        return cmds
+
+    @api.model
+    def action_load_recommended_policies(self):
+        """Create recommended policies for installed models that lack one."""
+        self.check_access("create")
+        IrModel = self.env["ir.model"].sudo()
+        created = self.browse()
+        for spec in RECOMMENDED_POLICIES:
+            model_rec = IrModel.search([("model", "=", spec["model"])], limit=1)
+            if not model_rec:
+                continue
+            if self.sudo().search_count(
+                [
+                    ("model_id", "=", model_rec.id),
+                    ("company_id", "in", [self.env.company.id, False]),
+                    ("active", "=", True),
+                ],
+                limit=1,
+            ):
+                continue
+            rule_cmds = self._build_recommended_rule_cmds(spec["model"], spec["rules"])
+            if not rule_cmds:
+                continue
+            created |= self.create(
+                {
+                    "name": spec["name"],
+                    "model_id": model_rec.id,
+                    "company_id": self.env.company.id,
+                    "mode": spec["mode"],
+                    "rule_ids": rule_cmds,
+                }
+            )
+        message = (
+            self.env._("Created %s recommended AI privacy policies.", len(created))
+            if created
+            else self.env._(
+                "All installed recommended models already have an active policy."
+            )
+        )
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": self.env._("Recommended Policies"),
+                "message": message,
+                "type": "success" if created else "info",
+                "sticky": False,
+                "next": {"type": "ir.actions.client", "tag": "soft_reload"},
+            },
         }

@@ -12,6 +12,7 @@ from odoo.addons.ai_privacy_guard.tools.policy_resolver import PolicyResolver
 from odoo.addons.ai_privacy_guard.tools.sanitize_run import REDACTED
 
 from ..tools.turn_session import SanitizedStr, get_or_create_turn
+from .res_config_settings import PARAM_BLOCK_FILES
 
 _REL_TYPES = frozenset(
     {"many2one", "one2many", "many2many", "reference", "many2one_reference"}
@@ -107,6 +108,15 @@ class BaseModelPrivacy(models.AbstractModel):
             files_checksums=files_checksums,
         )
         new_parts = out_parts[start_parts:]
+        block_files = self.env["ir.config_parameter"].sudo().get_bool(
+            PARAM_BLOCK_FILES, True
+        )
+        if block_files:
+            kept_parts = [
+                p for p in new_parts if isinstance(p, dict) and p.get("type") == "text"
+            ]
+            out_parts = list(out_parts[:start_parts]) + kept_parts
+            new_parts = kept_parts
         text_parts = [
             p
             for p in new_parts

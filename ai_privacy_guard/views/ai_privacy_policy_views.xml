@@ -5,6 +5,16 @@
         <field name="model">ai.privacy.policy</field>
         <field name="arch" type="xml">
             <list>
+                <header>
+                    <button
+                        name="action_load_recommended_policies"
+                        type="object"
+                        string="Load Recommended Policies"
+                        display="always"
+                        class="btn-secondary"
+                        groups="ai_privacy_guard.group_ai_privacy_manager"
+                    />
+                </header>
                 <field name="name"/>
                 <field name="model_id"/>
                 <field name="mode"/>

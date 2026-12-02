@@ -1,11 +1,10 @@
-# AI Privacy Guard for Odoo 19
+# AI Privacy Guard for Odoo 20
 
-[![CI](https://github.com/jairogelpi/ai-privacy/actions/workflows/ci.yml/badge.svg?branch=19.0)](https://github.com/jairogelpi/ai-privacy/actions/workflows/ci.yml)
-[![Security](https://github.com/jairogelpi/ai-privacy/actions/workflows/security.yml/badge.svg?branch=19.0)](https://github.com/jairogelpi/ai-privacy/actions/workflows/security.yml)
-[![Release](https://img.shields.io/github/v/release/jairogelpi/ai-privacy)](https://github.com/jairogelpi/ai-privacy/releases)
-[![Odoo 19.0](https://img.shields.io/badge/Odoo-19.0-714B67)](https://www.odoo.com)
+[![CI](https://github.com/Jairogelpi/odoo-ai-privacy/actions/workflows/ci.yml/badge.svg?branch=20.0)](https://github.com/Jairogelpi/odoo-ai-privacy/actions/workflows/ci.yml)
+[![Security](https://github.com/Jairogelpi/odoo-ai-privacy/actions/workflows/security.yml/badge.svg?branch=20.0)](https://github.com/Jairogelpi/odoo-ai-privacy/actions/workflows/security.yml)
+[![Release](https://img.shields.io/github/v/release/Jairogelpi/odoo-ai-privacy)](https://github.com/Jairogelpi/odoo-ai-privacy/releases)
+[![Odoo 20.0](https://img.shields.io/badge/Odoo-20.0-714B67)](https://www.odoo.com)
 [![License: AGPL-3](https://img.shields.io/badge/license-AGPL--3-blue)](LICENSE)
-[![Maturity: Alpha](https://img.shields.io/badge/maturity-Alpha-red)](https://odoo-community.org/page/development-status)
 
 **Use any AI with the data of Odoo without giving it your customers' personal data.**
 The provider only sees tokens; the user reads the answer with the real names.
@@ -40,8 +39,8 @@ flowchart LR
 
 | Module | What it does |
 |---|---|
-| [`ai_privacy_guard`](ai_privacy_guard) | Policies, engine, encrypted sessions, audit log, Live Preview |
-| [`ai_privacy_guard_ai`](ai_privacy_guard_ai) | Automatic protection for the native `ai` modules of Odoo Enterprise (agents, chatter, `ai_fields`, server actions, tools, embeddings) |
+| [`ai_privacy_guard`](ai_privacy_guard) | Policies (with 1-click Recommended Policies for HR, Accounting, CRM, Sales, Purchase & Helpdesk), engine, encrypted sessions, audit log, Owl 3 Live Preview, Odoo 20 `ir.access` security |
+| [`ai_privacy_guard_ai`](ai_privacy_guard_ai) | Automatic protection for Odoo 20 Enterprise AI (`ai.session` sync/async, read/aggregate/write tools, `ai_fields` virtual `NewId` & binary `files_parts` blocking, native MCP server `ai_mcp` with `odoo_mcp` audit, RAG `/embeddings`, and multi-company custom OpenAI-compatible models with 0 IAP credits) |
 | [`ai_privacy_guard_ner`](ai_privacy_guard_ner) | Entity recognition with a self-hosted model (GLiNER, or any Presidio-compatible service). If it fails, nothing is sent |
 | [`ai_privacy_guard_assistant`](ai_privacy_guard_assistant) | "Ask the AI" about a record, with any provider that has the chat API of OpenAI |
 

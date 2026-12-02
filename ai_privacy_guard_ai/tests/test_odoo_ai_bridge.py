@@ -532,3 +532,36 @@ class TestOdoo20AiBridge(TransactionCase):
             CustomModel.create(
                 {"name": "Bad", "base_url": "ftp://bad", "model_name": "x"}
             )
+
+    def test_07_block_binary_file_parts_in_ai_read(self):
+        params = self.env["ir.config_parameter"].sudo()
+        fake_parts = [
+            {"type": "text", "text": f"Nota de {self.partner_name}"},
+            {"type": "file", "data": "JVBERi0xLjQ=", "mimetype": "application/pdf"},
+            {"type": "image_url", "url": "data:image/png;base64,AAAA"},
+        ]
+
+        def fake_super_read(_self, fnames=None, files_parts=None, files_checksums=None):
+            base = list(files_parts or ())
+            return (
+                [{"id": self.partner.id, "name": self.partner_name}],
+                base + [dict(p) for p in fake_parts],
+                set(files_checksums or ()),
+            )
+
+        target = "odoo.addons.ai.models.models.Base._ai_read"
+        # Default: block_file_attachments = True -> only scrubbed text parts survive
+        params.set_bool("ai_privacy_guard_ai.block_file_attachments", True)
+        with patch(target, side_effect=fake_super_read, autospec=True):
+            _vals, out_parts, _cs = self.partner._ai_read(["name"])
+        self.assertEqual(len(out_parts), 1)
+        self.assertEqual(out_parts[0]["type"], "text")
+        self._assert_clean_payload(out_parts)
+
+        # Explicitly disabled -> binary parts preserved, text still scrubbed
+        params.set_bool("ai_privacy_guard_ai.block_file_attachments", False)
+        with patch(target, side_effect=fake_super_read, autospec=True):
+            _vals, out_parts, _cs = self.partner._ai_read(["name"])
+        self.assertEqual(len(out_parts), 3)
+        self._assert_clean_payload(out_parts[0])
+        params.set_bool("ai_privacy_guard_ai.block_file_attachments", True)

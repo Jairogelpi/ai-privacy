@@ -21,6 +21,13 @@
                         />
                     </setting>
                     <setting
+                        id="ai_privacy_odoo_ai_block_files_setting"
+                        string="Block Binary Attachments in AI Context"
+                        help="Strip binary files (PDFs, images, raw attachments) from Odoo AI context payloads before they leave Odoo."
+                    >
+                        <field name="ai_privacy_odoo_ai_block_files"/>
+                    </setting>
+                    <setting
                         id="ai_privacy_odoo_ai_custom_provider"
                         string="Global Fallback Provider"
                         help="Optional global override for all Odoo native AI requests when no specific custom model is selected."

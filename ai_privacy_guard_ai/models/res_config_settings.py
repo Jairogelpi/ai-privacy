@@ -12,6 +12,7 @@ PARAM_MODEL = "ai_privacy_guard_ai.custom_provider_model"
 PARAM_API_KEY = "ai_privacy_guard_ai.custom_provider_api_key"
 PARAM_API_MODE = "ai_privacy_guard_ai.custom_provider_api_mode"
 PARAM_TIMEOUT = "ai_privacy_guard_ai.custom_provider_timeout"
+PARAM_BLOCK_FILES = "ai_privacy_guard_ai.block_file_attachments"
 DEFAULT_API_MODE = "chat_completions"
 DEFAULT_TIMEOUT = 120
 
@@ -49,6 +50,15 @@ class ResConfigSettings(models.TransientModel):
         string="Custom Provider Timeout",
         config_parameter=PARAM_TIMEOUT,
         default=DEFAULT_TIMEOUT,
+    )
+    ai_privacy_odoo_ai_block_files = fields.Boolean(
+        string="Block Binary File Attachments in AI Context",
+        config_parameter=PARAM_BLOCK_FILES,
+        default=True,
+        help=(
+            "Prevent binary files (PDFs, images, raw attachments) collected by "
+            "Odoo AI context readers from being sent directly to the LLM."
+        ),
     )
 
     @api.constrains("ai_privacy_odoo_ai_custom_url")

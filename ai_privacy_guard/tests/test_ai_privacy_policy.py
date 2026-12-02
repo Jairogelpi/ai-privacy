@@ -174,3 +174,16 @@ class TestAiPrivacyPolicy(TransactionCase):
         self.assertEqual(self.env["ai.privacy.session"]._get_ttl_minutes(), 5)
         with self.assertRaises(ValidationError):
             settings.ai_privacy_session_ttl_minutes = 0
+
+    def test_load_recommended_policies(self):
+        self.Policy.search([]).write({"active": False})
+        res = self.Policy.action_load_recommended_policies()
+        self.assertEqual(res["params"]["type"], "success")
+        partner_policy = self.Policy.search(
+            [("model", "=", "res.partner"), ("active", "=", True)], limit=1
+        )
+        self.assertTrue(partner_policy)
+        self.assertTrue(partner_policy.rule_ids)
+        # Idempotent second call creates nothing new
+        res2 = self.Policy.action_load_recommended_policies()
+        self.assertEqual(res2["params"]["type"], "info")
